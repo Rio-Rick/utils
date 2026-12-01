@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QScrollArea,
     QSlider,
     QVBoxLayout,
@@ -168,12 +169,21 @@ class PreviewPanel(QFrame):
         self.show_empty(tr("Select an input file to preview the result."))
 
     def clear_body(self) -> None:
-        while self._body_layout.count():
-            item = self._body_layout.takeAt(0)
+        self._clear_layout(self._body_layout)
+
+    def _clear_layout(self, layout: QLayout) -> None:
+        """Hide and schedule deletion of every widget and nested layout item."""
+        while layout.count():
+            item = layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
                 widget.hide()
                 widget.deleteLater()
+                continue
+            child_layout = item.layout()
+            if child_layout is not None:
+                self._clear_layout(child_layout)
+                child_layout.deleteLater()
 
     def show_empty(self, message: str) -> None:
         self.clear_body()
