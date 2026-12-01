@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QBoxLayout, QPushButton
 from app.core.config_manager import ConfigManager
 from app.core.config_schema import Kind, Setting
 from app.core.services import Services
+from app.tools.base import Category
 from app.ui.components.common import page_header
 from app.ui.components.option_form import OptionForm
 from app.ui.components.worker import BackgroundTasks
@@ -161,6 +162,34 @@ def test_narrow_window_reflows_tool_preview_and_jobs_panel(qapp: QApplication, s
         assert window.dockWidgetArea(window.jobs_panel) == Qt.DockWidgetArea.RightDockWidgetArea
     finally:
         window.close()
+
+
+def test_catalog_scrolls_and_reflows_without_clipping(qapp: QApplication, services: Services) -> None:
+    page = CatalogPage(Category.IMAGE, services)
+    try:
+        page.resize(580, 420)
+        page.show()
+        qapp.processEvents()
+        assert page._columns == 1
+        assert page._scroll.verticalScrollBar().maximum() > 0
+        assert page._scroll.horizontalScrollBar().maximum() == 0
+        assert page._content.width() <= page._scroll.viewport().width()
+        assert all(
+            tile.geometry().right() <= page._scroll.viewport().width()
+            for tile in page._tiles
+        )
+
+        page.resize(1080, 700)
+        qapp.processEvents()
+        assert page._columns == 2
+        assert page._scroll.horizontalScrollBar().maximum() == 0
+        assert page._content.width() <= page._scroll.viewport().width()
+        assert all(
+            tile.geometry().right() <= page._scroll.viewport().width()
+            for tile in page._tiles
+        )
+    finally:
+        page.close()
 
 
 def test_no_input_generator_runs_from_its_tool_page(qapp: QApplication, services: Services, wait_until) -> None:
