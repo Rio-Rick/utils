@@ -27,11 +27,16 @@ dependencies = [
 opencv = ["opencv-python-headless>=4.8"]
 svg = ["cairosvg>=2.7"]
 heif = ["pillow-heif>=0.16"]
+qr = ["qrcode[pil]>=7.4"]
+pdf = ["pypdfium2>=4.28"]
 dev = ["pytest>=8.0"]
+packaging = ["pyinstaller>=6.8"]
 all = [
     "opencv-python-headless>=4.8",
     "cairosvg>=2.7",
     "pillow-heif>=0.16",
+    "qrcode[pil]>=7.4",
+    "pypdfium2>=4.28",
 ]
 
 [project.scripts]
@@ -41,7 +46,12 @@ linux-media-toolkit = "app.main:main"
 include = ["app*"]
 
 [tool.setuptools.package-data]
-app = ["resources/**/*", "presets/**/*"]
+app = ["resources/*", "resources/**/*", "presets/*", "presets/**/*"]
+
+[tool.setuptools.data-files]
+"share/linux-media-toolkit/config/defaults" = ["config/defaults/*.yaml"]
+"share/applications" = ["packaging/linux-media-toolkit.desktop"]
+"share/icons/hicolor/scalable/apps" = ["app/resources/linux-media-toolkit.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["app/tests"]

@@ -58,3 +58,71 @@ converter:
     - '64'
     - '128'
     - '256'
+from_base64:
+  text: ''
+  format: png
+  quality: 90
+  background: '#ffffff'
+to_base64:
+  data_uri: false
+metadata:
+  include_gps: false
+duplicates:
+  match: pixels
+color_picker:
+  x: 0
+  y: 0
+svg_to_png:
+  width: 0
+  height: 0
+qr_generator:
+  text: ''
+  error_correction: M
+  box_size: 10
+  foreground: '#000000'
+  background: '#ffffff'
+comparison:
+  mode: side_by_side
+  max_dimension: 2048
+  gap: 24
+  difference_threshold: 0
+  background: '#252b3a'
+  format: png
+  quality: 90
+palette:
+  colors: 8
+  max_dimension: 512
+  background: '#ffffff'
+watermark:
+  text: ''
+  position: bottom_right
+  font_size: 32
+  font_path: ''
+  color: '#ffffff'
+  opacity: 75
+  stroke_color: '#000000'
+  stroke_width: 2
+  margin: 24
+  format: same
+  quality: 90
+  background: '#ffffff'
+to_pdf:
+  dpi: 150
+  background: '#ffffff'
+  max_pages: 50
+  max_total_pixels: 60000000
+pdf_to_images:
+  format: png
+  dpi: 150
+  quality: 90
+  page:
+    start: 1
+    end: 0
+  max_pages: 100
+  folder_template: '{name}_pages'
+  page_template: '{name}_page_{page:03d}'
+  background: '#ffffff'
+remove_metadata:
+  mode: all
+  quality: 95
+  keep_color_profile: true

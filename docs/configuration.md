@@ -22,6 +22,7 @@ Import/export is available in Settings. Sensitive paths, process arguments and e
 | `config/defaults/advanced.yaml` | Advanced |
 | `config/defaults/shortcuts.yaml` | Keyboard shortcuts |
 | `config/defaults/plugins.yaml` | Tools & plugins |
+| `config/defaults/file.yaml` | Archive extraction |
 | `config/defaults/audio.yaml` | Audio tools |
 | `config/defaults/image.yaml` | Image tools |
 | `config/defaults/contact_sheet.yaml` | Contact sheet |
@@ -32,19 +33,50 @@ Import/export is available in Settings. Sensitive paths, process arguments and e
 
 | Tool | Settings file | Section |
 | --- | --- | --- |
+| `file.archive_extract` — Archive Extractor | `file.yaml` | `archive_extract` |
 | `audio.converter` — Audio Converter | `audio.yaml` | `converter` |
+| `file.hash` — File Hash Generator | `file.yaml` | `hash` |
 | `image.converter` — Image Converter | `image.yaml` | `converter` |
 | `video.contact_sheet` — Video to Contact Sheet | `contact_sheet.yaml` | `(root)` |
+| `image.from_base64` — Base64 to Image | `image.yaml` | `from_base64` |
+| `file.archive_create` — Archive Creator | `file.yaml` | `archive_create` |
+| `audio.metadata` — Audio Metadata Viewer | `audio.yaml` | `metadata` |
+| `file.checksum_verify` — Checksum Verification | `file.yaml` | `checksum_verify` |
+| `image.to_base64` — Image to Base64 | `image.yaml` | `to_base64` |
 | `video.converter` — Video Converter | `video.yaml` | `converter` |
+| `audio.merger` — Audio Merger | `audio.yaml` | `merger` |
+| `file.size` — File Size Analyzer | `file.yaml` | `size` |
+| `image.metadata` — Image Metadata Viewer | `image.yaml` | `metadata` |
+| `video.merger` — Video Merger | `video.yaml` | `merger` |
+| `audio.waveform` — Audio Waveform | `audio.yaml` | `waveform` |
+| `file.folder_size` — Folder Size Analyzer | `file.yaml` | `folder_size` |
+| `image.format_inspector` — Image Format Inspector | `image.yaml` | `format_inspector` |
+| `audio.spectrogram` — Audio Spectrogram | `audio.yaml` | `spectrogram` |
+| `image.hash` — Image Hash | `image.yaml` | `hash` |
+| `file.mime` — MIME Type Inspector | `file.yaml` | `mime` |
+| `image.duplicates` — Duplicate Image Finder | `image.yaml` | `duplicates` |
+| `file.comparison` — File Comparison | `file.yaml` | `comparison` |
+| `file.duplicates` — Duplicate File Finder | `file.yaml` | `duplicates` |
+| `image.color_picker` — Image Color Picker | `image.yaml` | `color_picker` |
+| `file.batch_renamer` — Batch File Renamer | `file.yaml` | `batch_renamer` |
+| `image.svg_to_png` — SVG to PNG | `image.yaml` | `svg_to_png` |
+| `image.qr_generator` — Text to QR Code | `image.yaml` | `qr_generator` |
 | `other.base64_text` — Base64 Encoder / Decoder | `utilities.yaml` | `base64_text` |
 | `other.color_converter` — Color Converter | `utilities.yaml` | `color_converter` |
 | `other.json_formatter` — JSON Formatter | `utilities.yaml` | `json_formatter` |
+| `image.qr_reader` — QR Code Reader | `image.yaml` | `qr_reader` |
 | `other.password_generator` — Random Password Generator | `utilities.yaml` | `password_generator` |
 | `other.unit_converter` — Unit Converter | `utilities.yaml` | `unit_converter` |
 | `other.timestamp_converter` — Unix Timestamp Converter | `utilities.yaml` | `timestamp_converter` |
 | `other.url_codec` — URL Encoder / Decoder | `utilities.yaml` | `url_codec` |
 | `other.uuid_generator` — UUID Generator | `utilities.yaml` | `uuid_generator` |
 | `other.xml_formatter` — XML Formatter | `utilities.yaml` | `xml_formatter` |
+| `image.comparison` — Image Comparison | `image.yaml` | `comparison` |
+| `image.palette` — Image Palette Extractor | `image.yaml` | `palette` |
+| `image.watermark` — Image Watermark | `image.yaml` | `watermark` |
+| `image.to_pdf` — Images to PDF | `image.yaml` | `to_pdf` |
+| `image.pdf_to_images` — PDF Pages to Images | `image.yaml` | `pdf_to_images` |
+| `image.remove_metadata` — Remove Image Metadata | `image.yaml` | `remove_metadata` |
 
 Tool settings are declared by each tool and appear in the same **Settings** page. A section of `(root)` means its keys are at the top level of that domain's YAML file.
 
@@ -177,6 +209,79 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | `user_plugins.directory` | User plugin directory | `""` | dir | Empty = <data dir>/plugins.; advanced; sensitive; omitted from exports by default |
 | `entry_points.enabled` | Load pip-installed plugins | `true` | true or false | Load tools registered by installed Python packages (entry-point group 'linux_media_toolkit.tools').; advanced; sensitive; omitted from exports by default |
 
+### `file.yaml` — Archive extraction
+
+| Key | Name | Default | Accepted values | Notes |
+| --- | --- | --- | --- | --- |
+| `archive_extract.max_unpacked_mb` | Maximum uncompressed size (MB) | `2048` | int 1..32768 | advanced |
+| `archive_extract.max_entries` | Maximum archive entries | `20000` | int 1..200000 | advanced |
+| `archive_extract.max_path_length` | Maximum path length (bytes) | `4096` | int 128..32768 | advanced |
+| `archive_extract.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `archive_extract.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `archive_extract.output.location` in `subfolder` |
+| `archive_extract.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `archive_extract.output.location` in `custom` |
+| `archive_extract.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `archive_extract.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `archive_extract.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `hash.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `hash.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `hash.output.location` in `subfolder` |
+| `hash.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `hash.output.location` in `custom` |
+| `hash.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `hash.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `hash.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `archive_create.format` | Archive format | `"zip"` | one of: zip, tar, tar.gz, tar.bz2, tar.xz, 7z |  |
+| `archive_create.compression_level` | Compression level | `6` | int 0..9 |  |
+| `archive_create.include_paths` | Include relative folder paths | `false` | true or false |  |
+| `archive_create.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `archive_create.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `archive_create.output.location` in `subfolder` |
+| `archive_create.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `archive_create.output.location` in `custom` |
+| `archive_create.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `archive_create.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `archive_create.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `checksum_verify.algorithm` | Algorithm | `"sha256"` | one of: md5, sha1, sha256, sha512 |  |
+| `checksum_verify.expected` | Expected checksum | `""` | text |  |
+| `checksum_verify.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `checksum_verify.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `checksum_verify.output.location` in `subfolder` |
+| `checksum_verify.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `checksum_verify.output.location` in `custom` |
+| `checksum_verify.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `checksum_verify.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `checksum_verify.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `size.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `size.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `size.output.location` in `subfolder` |
+| `size.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `size.output.location` in `custom` |
+| `size.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `size.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `size.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `folder_size.folder` | Folder to scan | `""` | dir |  |
+| `folder_size.recursive` | Include sub-folders | `true` | true or false |  |
+| `folder_size.largest_count` | Largest files to list | `10` | int 0..100 |  |
+| `folder_size.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `folder_size.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `folder_size.output.location` in `subfolder` |
+| `folder_size.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `folder_size.output.location` in `custom` |
+| `folder_size.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `folder_size.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `folder_size.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `mime.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `mime.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `mime.output.location` in `subfolder` |
+| `mime.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `mime.output.location` in `custom` |
+| `mime.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `mime.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `mime.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `comparison.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `comparison.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `comparison.output.location` in `subfolder` |
+| `comparison.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `comparison.output.location` in `custom` |
+| `comparison.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `comparison.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `comparison.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `duplicates.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `duplicates.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `duplicates.output.location` in `subfolder` |
+| `duplicates.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `duplicates.output.location` in `custom` |
+| `duplicates.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `duplicates.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `duplicates.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `batch_renamer.template` | New name template | `"{name}_{index:03d}"` | str | Available: {name}, {ext}, {index}, {date}, {time}, {datetime}, {parent}. |
+| `batch_renamer.extension_case` | Extension case | `"keep"` | one of: keep, lowercase, uppercase |  |
+| `batch_renamer.start_index` | First index | `1` | int 0..1000000 |  |
+
 ### `audio.yaml` — Audio tools
 
 | Key | Name | Default | Accepted values | Notes |
@@ -197,6 +302,50 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | `converter.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
 | `converter.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
 | `converter.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `metadata.include_tags` | Include metadata tags | `true` | true or false |  |
+| `metadata.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `metadata.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `metadata.output.location` in `subfolder` |
+| `metadata.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `metadata.output.location` in `custom` |
+| `metadata.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `metadata.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `metadata.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `merger.format` | Output format | `"mp3"` | one of: mp3, wav, flac, aac, ogg, opus, m4a |  |
+| `merger.preset` | Quality preset | `"balanced"` | one of: high, balanced, small, custom |  |
+| `merger.bitrate_kbps` | Bitrate | `128` | int 32..512 kb/s | shown when `merger.preset` in `custom`, `merger.format` in `mp3, aac, ogg, opus, m4a` |
+| `merger.sample_rate` | Sample rate | `"original"` | one of: original, 22050, 44100, 48000, 96000 |  |
+| `merger.channels` | Channels | `"stereo"` | one of: original, mono, stereo |  |
+| `merger.normalize` | Normalize loudness | `false` | true or false |  |
+| `merger.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `merger.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `merger.output.location` in `subfolder` |
+| `merger.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `merger.output.location` in `custom` |
+| `merger.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `merger.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `merger.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `waveform.width` | Image width | `1280` | int 128..4096 px |  |
+| `waveform.height` | Image height | `360` | int 64..4096 px |  |
+| `waveform.color` | Wave colour | `"#6c8cff"` | hex colour (#rrggbb or #rrggbbaa) |  |
+| `waveform.draw` | Drawing style | `"scale"` | one of: scale, full |  |
+| `waveform.scale` | Amplitude scale | `"lin"` | one of: lin, sqrt, cbrt, log |  |
+| `waveform.stream` | Audio stream | `0` | int 0..15 | advanced |
+| `waveform.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `waveform.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `waveform.output.location` in `subfolder` |
+| `waveform.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `waveform.output.location` in `custom` |
+| `waveform.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `waveform.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `waveform.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `spectrogram.width` | Image width | `1280` | int 128..4096 px |  |
+| `spectrogram.height` | Image height | `360` | int 64..4096 px |  |
+| `spectrogram.color` | Colour map | `"intensity"` | one of: intensity, rainbow, magma, viridis, plasma, fire |  |
+| `spectrogram.frequency_scale` | Frequency scale | `"log"` | one of: lin, log |  |
+| `spectrogram.scale` | Power scale | `"log"` | one of: lin, sqrt, cbrt, log |  |
+| `spectrogram.gain` | Gain | `1.0` | float 0..8 | Adjust spectrum brightness. |
+| `spectrogram.stream` | Audio stream | `0` | int 0..15 | advanced |
+| `spectrogram.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `spectrogram.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `spectrogram.output.location` in `subfolder` |
+| `spectrogram.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `spectrogram.output.location` in `custom` |
+| `spectrogram.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `spectrogram.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `spectrogram.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
 
 ### `image.yaml` — Image tools
 
@@ -241,7 +390,7 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | `converter.avif.quality` | AVIF quality | `0` | int 0..100 % | Overrides the general quality for AVIF. 0 = use the general quality.; advanced; shown when `converter.format` in `avif, same` |
 | `converter.avif.speed` | AVIF speed | `6` | int 0..10 | 0 = slowest / best compression, 10 = fastest.; advanced; shown when `converter.format` in `avif, same` |
 | `converter.tiff.compression` | TIFF compression | `"lzw"` | one of: none, lzw, deflate, packbits, jpeg | Lossless methods (lzw, deflate, packbits) or 'jpeg' (lossy, RGB / grey only).; advanced; shown when `converter.format` in `tiff, same` |
-| `converter.gif.colors` | GIF colours | `256` | int 2..256 | Number of palette colours (2-256).; advanced; shown when `converter.format` in `gif, same` |
+| `converter.gif.colors` | GIF palette colours | `256` | int 2..256 | Fewer colours reduce GIF file size, with some loss of colour detail.; shown when `converter.format` in `gif, same` |
 | `converter.ico.sizes` | Icon sizes | `["16","32","48","64","128","256"]` | list of: 16, 24, 32, 48, 64, 72, 96, 128, 256 | Sizes (pixels, square) stored in the .ico file.; advanced; shown when `converter.format` in `ico, same` |
 | `converter.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
 | `converter.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `converter.output.location` in `subfolder` |
@@ -249,6 +398,156 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | `converter.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
 | `converter.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
 | `converter.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `from_base64.text` | Base64 data | `""` | text | Paste Base64 text or a data:image/...;base64 URI. |
+| `from_base64.format` | Output format | `"png"` | one of: png, jpeg, webp, avif |  |
+| `from_base64.quality` | Quality | `90` | int 1..100 % | shown when `from_base64.format` in `jpeg, webp, avif` |
+| `from_base64.background` | JPEG background | `"#ffffff"` | hex colour (#rrggbb or #rrggbbaa) | shown when `from_base64.format` in `jpeg` |
+| `from_base64.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `from_base64.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `from_base64.output.location` in `subfolder` |
+| `from_base64.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `from_base64.output.location` in `custom` |
+| `from_base64.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `from_base64.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `from_base64.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `to_base64.data_uri` | Include data-URI header | `false` | true or false |  |
+| `to_base64.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `to_base64.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `to_base64.output.location` in `subfolder` |
+| `to_base64.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `to_base64.output.location` in `custom` |
+| `to_base64.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `to_base64.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `to_base64.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `metadata.include_gps` | Include GPS coordinates | `false` | true or false | Location data can be sensitive. |
+| `metadata.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `metadata.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `metadata.output.location` in `subfolder` |
+| `metadata.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `metadata.output.location` in `custom` |
+| `metadata.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `metadata.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `metadata.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `format_inspector.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `format_inspector.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `format_inspector.output.location` in `subfolder` |
+| `format_inspector.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `format_inspector.output.location` in `custom` |
+| `format_inspector.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `format_inspector.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `format_inspector.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `hash.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `hash.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `hash.output.location` in `subfolder` |
+| `hash.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `hash.output.location` in `custom` |
+| `hash.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `hash.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `hash.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `duplicates.match` | Compare | `"pixels"` | one of: pixels, file bytes |  |
+| `duplicates.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `duplicates.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `duplicates.output.location` in `subfolder` |
+| `duplicates.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `duplicates.output.location` in `custom` |
+| `duplicates.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `duplicates.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `duplicates.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `color_picker.x` | X coordinate | `0` | int 0..1000000 px |  |
+| `color_picker.y` | Y coordinate | `0` | int 0..1000000 px |  |
+| `color_picker.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `color_picker.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `color_picker.output.location` in `subfolder` |
+| `color_picker.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `color_picker.output.location` in `custom` |
+| `color_picker.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `color_picker.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `color_picker.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `svg_to_png.width` | Width | `0` | int 0..16384 px | 0 keeps the SVG's natural size or derives from height. |
+| `svg_to_png.height` | Height | `0` | int 0..16384 px | 0 keeps the SVG's natural size or derives from width. |
+| `svg_to_png.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `svg_to_png.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `svg_to_png.output.location` in `subfolder` |
+| `svg_to_png.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `svg_to_png.output.location` in `custom` |
+| `svg_to_png.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `svg_to_png.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `svg_to_png.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `qr_generator.text` | Text or URL | `""` | text | Content encoded in the QR code. |
+| `qr_generator.error_correction` | Error correction | `"M"` | one of: L, M, Q, H | Higher correction tolerates more damage but makes the code denser. |
+| `qr_generator.box_size` | Pixels per module | `10` | int 2..32 px |  |
+| `qr_generator.foreground` | Foreground | `"#000000"` | hex colour (#rrggbb or #rrggbbaa) |  |
+| `qr_generator.background` | Background | `"#ffffff"` | hex colour (#rrggbb or #rrggbbaa) |  |
+| `qr_generator.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `qr_generator.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `qr_generator.output.location` in `subfolder` |
+| `qr_generator.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `qr_generator.output.location` in `custom` |
+| `qr_generator.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `qr_generator.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `qr_generator.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `qr_reader.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `qr_reader.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `qr_reader.output.location` in `subfolder` |
+| `qr_reader.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `qr_reader.output.location` in `custom` |
+| `qr_reader.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `qr_reader.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `qr_reader.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `comparison.mode` | Comparison view | `"side_by_side"` | one of: side_by_side, overlay, difference |  |
+| `comparison.max_dimension` | Maximum image dimension | `2048` | int 128..4096 px | Large images are scaled down before comparison. |
+| `comparison.gap` | Gap | `24` | int 0..256 px | shown when `comparison.mode` in `side_by_side` |
+| `comparison.difference_threshold` | Difference threshold | `0` | int 0..255 | Pixels at or below this grayscale difference are counted as unchanged.; shown when `comparison.mode` in `difference` |
+| `comparison.background` | Background | `"#252b3a"` | hex colour (#rrggbb or #rrggbbaa) | Used for transparent pixels and empty canvas areas. |
+| `comparison.format` | Output format | `"png"` | one of: png, jpeg, webp |  |
+| `comparison.quality` | Quality | `90` | int 1..100 % | shown when `comparison.format` in `jpeg, webp` |
+| `comparison.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `comparison.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `comparison.output.location` in `subfolder` |
+| `comparison.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `comparison.output.location` in `custom` |
+| `comparison.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `comparison.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `comparison.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `palette.colors` | Palette colours | `8` | int 2..64 |  |
+| `palette.max_dimension` | Maximum sample dimension | `512` | int 64..2048 px | The image is downscaled before palette analysis. |
+| `palette.background` | Transparency background | `"#ffffff"` | hex colour (#rrggbb or #rrggbbaa) | Transparent pixels are composited onto this colour. |
+| `palette.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `palette.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `palette.output.location` in `subfolder` |
+| `palette.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `palette.output.location` in `custom` |
+| `palette.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `palette.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `palette.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `watermark.text` | Watermark text | `""` | text | Text drawn over each image. |
+| `watermark.position` | Position | `"bottom_right"` | one of: top_left, top_right, bottom_left, bottom_right, center |  |
+| `watermark.font_size` | Font size | `32` | int 8..256 px |  |
+| `watermark.font_path` | Font file | `""` | file | Optional TrueType/OpenType font. Empty uses Pillow's built-in font.; advanced |
+| `watermark.color` | Text colour | `"#ffffff"` | hex colour (#rrggbb or #rrggbbaa) |  |
+| `watermark.opacity` | Opacity | `75` | int 1..100 % |  |
+| `watermark.stroke_color` | Outline colour | `"#000000"` | hex colour (#rrggbb or #rrggbbaa) |  |
+| `watermark.stroke_width` | Outline width | `2` | int 0..8 px |  |
+| `watermark.margin` | Margin | `24` | int 0..500 px |  |
+| `watermark.format` | Output format | `"same"` | one of: same, png, jpeg, webp, avif, gif, bmp, tiff, ico |  |
+| `watermark.quality` | Quality | `90` | int 1..100 % | shown when `watermark.format` in `jpeg, webp, avif, same` |
+| `watermark.background` | JPEG background | `"#ffffff"` | hex colour (#rrggbb or #rrggbbaa) | shown when `watermark.format` in `jpeg, same` |
+| `watermark.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `watermark.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `watermark.output.location` in `subfolder` |
+| `watermark.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `watermark.output.location` in `custom` |
+| `watermark.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `watermark.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `watermark.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `to_pdf.dpi` | Page resolution | `150` | int 36..600 dpi | Controls the physical page size in the PDF. |
+| `to_pdf.background` | Page background | `"#ffffff"` | hex colour (#rrggbb or #rrggbbaa) | Transparent pixels are composited onto this colour. |
+| `to_pdf.max_pages` | Maximum input images | `50` | int 1..500 | advanced |
+| `to_pdf.max_total_pixels` | Maximum total pixels | `60000000` | int 1000000..200000000 | Caps memory use while building a multi-page PDF.; advanced |
+| `to_pdf.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `to_pdf.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `to_pdf.output.location` in `subfolder` |
+| `to_pdf.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `to_pdf.output.location` in `custom` |
+| `to_pdf.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `to_pdf.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `to_pdf.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `pdf_to_images.format` | Image format | `"png"` | one of: png, jpeg, webp, avif |  |
+| `pdf_to_images.dpi` | Resolution | `150` | int 36..600 dpi |  |
+| `pdf_to_images.quality` | Quality | `90` | int 1..100 % | shown when `pdf_to_images.format` in `jpeg, webp, avif` |
+| `pdf_to_images.page.start` | First page | `1` | int 1..100000 |  |
+| `pdf_to_images.page.end` | Last page | `0` | int 0..100000 | 0 renders through the final page. |
+| `pdf_to_images.max_pages` | Maximum pages per PDF | `100` | int 1..1000 | advanced |
+| `pdf_to_images.folder_template` | Output folder name | `"{name}_pages"` | str | May use {name}, {index}, {pages} and {format}. |
+| `pdf_to_images.page_template` | Page filename | `"{name}_page_{page:03d}"` | str | May use {name}, {page}, {pages}, {format} and {index}. |
+| `pdf_to_images.background` | JPEG background | `"#ffffff"` | hex colour (#rrggbb or #rrggbbaa) | shown when `pdf_to_images.format` in `jpeg` |
+| `pdf_to_images.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `pdf_to_images.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `pdf_to_images.output.location` in `subfolder` |
+| `pdf_to_images.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `pdf_to_images.output.location` in `custom` |
+| `pdf_to_images.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `pdf_to_images.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `pdf_to_images.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `remove_metadata.mode` | Remove | `"all"` | one of: all, gps |  |
+| `remove_metadata.quality` | JPEG quality | `95` | int 1..100 % |  |
+| `remove_metadata.keep_color_profile` | Keep colour profile | `true` | true or false | Preserves the ICC profile while removing other metadata. |
+| `remove_metadata.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `remove_metadata.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `remove_metadata.output.location` in `subfolder` |
+| `remove_metadata.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `remove_metadata.output.location` in `custom` |
+| `remove_metadata.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `remove_metadata.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `remove_metadata.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
 
 ### `contact_sheet.yaml` — Contact sheet
 
@@ -303,18 +602,20 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | Key | Name | Default | Accepted values | Notes |
 | --- | --- | --- | --- | --- |
 | `converter.format` | Output format | `"mp4"` | one of: mp4, mkv, avi, mov, webm, gif | Container for the result. GIF creates an animation and has no audio. |
-| `converter.preset` | Quality preset | `"balanced"` | one of: original, high, balanced, small, custom | Original copies streams; the other presets re-encode. Custom exposes encoder controls. |
-| `converter.resolution` | Resolution | `"original"` | one of: original, 2160, 1440, 1080, 720, 480, 360, 240, custom | Height-based resize preserves aspect ratio. Original keeps the input dimensions. |
+| `converter.preset` | Quality preset | `"balanced"` | one of: original, high, balanced, small, custom | Original copies streams; the other presets re-encode. Custom exposes encoder controls.; shown when `converter.format` in `mp4, mkv, avi, mov, webm` |
+| `converter.resolution` | Resolution | `"original"` | one of: original, 2160, 1440, 1080, 720, 480, 360, 240, custom | Height-based resize preserves aspect ratio. Lower resolutions make GIF files smaller too. |
 | `converter.custom.width` | Maximum width | `1280` | int 0..16384 px | 0 = use the automatic width.; shown when `converter.resolution` in `custom` |
 | `converter.custom.height` | Maximum height | `720` | int 0..16384 px | 0 = use the automatic height.; shown when `converter.resolution` in `custom` |
-| `converter.fps` | Frame rate | `0.0` | float 0..240 fps | 0 keeps the source frame rate. |
+| `converter.fps` | Frame rate | `0.0` | float 0..240 fps | 0 keeps the source rate (GIF defaults to 12 fps). Lower rates reduce GIF size. |
+| `converter.gif.colors` | GIF palette colours | `256` | int 2..256 | Maximum colours in the GIF palette. Fewer colours reduce file size, with some loss of colour detail.; shown when `converter.format` in `gif` |
+| `converter.gif.dither` | GIF dithering | `"sierra2_4a"` | one of: none, bayer, sierra2_4a | No dithering often creates smaller files; dithering can make gradients look smoother.; shown when `converter.format` in `gif` |
 | `converter.rotate` | Rotate | `"0"` | one of: 0, 90, 180, 270 | Additional rotation applied clockwise to the displayed video. |
 | `converter.trim.start` | Start time | `0.0` | float 0..864000 s | Seconds from the beginning of the source. |
 | `converter.trim.end` | End time | `0.0` | float 0..864000 s | 0 uses the end of the source. |
-| `converter.video.codec` | Video codec | `"auto"` | one of: auto, copy, h264, hevc, av1, vp9, mpeg4 | Auto selects a codec suitable for the chosen container.; advanced |
-| `converter.video.crf` | Quality (CRF) | `23` | int 0..51 | Lower values preserve more detail; ignored when using a bitrate.; advanced; shown when `converter.preset` in `custom` |
-| `converter.video.bitrate_kbps` | Video bitrate | `0` | int 0..200000 kb/s | 0 uses the quality value (CRF).; advanced; shown when `converter.preset` in `custom` |
-| `converter.video.encoder_preset` | Encoder speed | `"medium"` | one of: ultrafast, fast, medium, slow | Slower presets can improve compression efficiency.; advanced; shown when `converter.preset` in `custom` |
+| `converter.video.codec` | Video codec | `"auto"` | one of: auto, copy, h264, hevc, av1, vp9, mpeg4 | Auto selects a codec suitable for the chosen container.; advanced; shown when `converter.format` in `mp4, mkv, avi, mov, webm` |
+| `converter.video.crf` | Quality (CRF) | `23` | int 0..51 | Lower values preserve more detail; ignored when using a bitrate.; advanced; shown when `converter.preset` in `custom`, `converter.format` in `mp4, mkv, avi, mov, webm` |
+| `converter.video.bitrate_kbps` | Video bitrate | `0` | int 0..200000 kb/s | 0 uses the quality value (CRF).; advanced; shown when `converter.preset` in `custom`, `converter.format` in `mp4, mkv, avi, mov, webm` |
+| `converter.video.encoder_preset` | Encoder speed | `"medium"` | one of: ultrafast, fast, medium, slow | Slower presets can improve compression efficiency.; advanced; shown when `converter.preset` in `custom`, `converter.format` in `mp4, mkv, avi, mov, webm` |
 | `converter.audio.codec` | Audio codec | `"auto"` | one of: auto, copy, aac, mp3, opus, vorbis, flac, none | Auto selects AAC for MP4/MOV, Opus for WebM and MP3 for AVI.; shown when `converter.format` in `mp4, mkv, avi, mov, webm` |
 | `converter.audio.stream` | Audio stream | `-1` | int -1..15 | -1 keeps all audio streams; 0 selects the first, 1 the second, and so on.; advanced; shown when `converter.format` in `mp4, mkv, avi, mov, webm` |
 | `converter.audio.bitrate_kbps` | Audio bitrate | `128` | int 32..512 kb/s | Used for lossy audio codecs.; advanced; shown when `converter.format` in `mp4, mkv, avi, mov, webm`, `converter.preset` in `custom` |
@@ -326,6 +627,29 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | `converter.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
 | `converter.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
 | `converter.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `merger.format` | Output format | `"mp4"` | one of: mp4, mkv, mov, webm |  |
+| `merger.preset` | Quality preset | `"balanced"` | one of: high, balanced, small, custom |  |
+| `merger.resolution` | Resolution | `"first"` | one of: first, 2160, 1440, 1080, 720, 480, custom | The first video sets the default size; other videos are fitted with letterboxing. |
+| `merger.custom.width` | Maximum width | `1280` | int 0..16384 px | shown when `merger.resolution` in `custom` |
+| `merger.custom.height` | Maximum height | `720` | int 0..16384 px | shown when `merger.resolution` in `custom` |
+| `merger.fps` | Frame rate | `0.0` | float 0..240 fps | 0 uses the first video's rate, or 25 fps when unknown. |
+| `merger.video.codec` | Video codec | `"auto"` | one of: auto, h264, hevc, av1, vp9 | advanced |
+| `merger.video.crf` | Quality (CRF) | `23` | int 0..63 | advanced; shown when `merger.preset` in `custom` |
+| `merger.video.bitrate_kbps` | Video bitrate | `0` | int 0..200000 kb/s | 0 uses the quality value (CRF).; advanced; shown when `merger.preset` in `custom` |
+| `merger.video.encoder_preset` | Encoder speed | `"medium"` | one of: ultrafast, fast, medium, slow | advanced; shown when `merger.preset` in `custom` |
+| `merger.audio.mode` | Audio | `"include"` | one of: include, video_only |  |
+| `merger.audio.sample_rate` | Sample rate | `"first"` | one of: first, 44100, 48000, 96000 | shown when `merger.audio.mode` in `include` |
+| `merger.audio.channels` | Channels | `"stereo"` | one of: first, mono, stereo | shown when `merger.audio.mode` in `include` |
+| `merger.audio.bitrate_kbps` | Audio bitrate | `128` | int 32..512 kb/s | advanced; shown when `merger.audio.mode` in `include`, `merger.preset` in `custom` |
+| `merger.audio.normalize` | Normalize loudness | `false` | true or false | shown when `merger.audio.mode` in `include` |
+| `merger.metadata.preserve` | Preserve first video's metadata | `true` | true or false | advanced |
+| `merger.max_inputs` | Maximum input videos | `32` | int 2..128 | advanced |
+| `merger.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `merger.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `merger.output.location` in `subfolder` |
+| `merger.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `merger.output.location` in `custom` |
+| `merger.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `merger.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `merger.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
 
 ### `utilities.yaml` — Text utilities
 

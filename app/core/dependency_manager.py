@@ -109,6 +109,17 @@ SPECS: tuple[DependencySpec, ...] = (
         homepage="https://opencv.org",
     ),
     _spec(
+        id="qrcode", name="qrcode", kind="python", module="qrcode", distributions=("qrcode",),
+        description="Optional: generates QR codes from text or URLs.",
+        pip="qrcode[pil]", packages={"apt": "python3-qrcode", "dnf": "python3-qrcode", "pacman": "python-qrcode", "zypper": "python3-qrcode"},
+        homepage="https://github.com/lincolnloop/python-qrcode",
+    ),
+    _spec(
+        id="pypdfium2", name="pypdfium2", kind="python", module="pypdfium2", distributions=("pypdfium2",),
+        description="Optional: renders PDF pages to images.",
+        pip="pypdfium2", homepage="https://github.com/pypdfium2-team/pypdfium2",
+    ),
+    _spec(
         id="pillow_heif", name="pillow-heif", kind="python", module="pillow_heif", distributions=("pillow-heif",),
         description="Optional: HEIC/HEIF image support for Pillow.",
         pip="pillow-heif", homepage="https://github.com/bigcat88/pillow_heif",

@@ -12,3 +12,27 @@ converter:
   normalize: false
   metadata:
     preserve: true
+metadata:
+  include_tags: true
+merger:
+  format: mp3
+  preset: balanced
+  bitrate_kbps: 128
+  sample_rate: original
+  channels: stereo
+  normalize: false
+waveform:
+  width: 1280
+  height: 360
+  color: '#6c8cff'
+  draw: scale
+  scale: lin
+  stream: 0
+spectrogram:
+  width: 1280
+  height: 360
+  color: intensity
+  frequency_scale: log
+  scale: log
+  gain: 1.0
+  stream: 0

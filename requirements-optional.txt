@@ -3,3 +3,5 @@
 opencv-python-headless>=4.8   # video frame extraction fallback when FFmpeg is missing
 cairosvg>=2.7                 # SVG rendering without rsvg-convert / ImageMagick
 pillow-heif>=0.16             # HEIC / HEIF input
+qrcode[pil]>=7.4              # QR code generation
+pypdfium2>=4.28               # PDF page rendering

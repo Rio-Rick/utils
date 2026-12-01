@@ -95,8 +95,8 @@ class JobsPanel(QDockWidget):
         self.manager = manager
         self.setObjectName("JobsPanel")
         self.setAllowedAreas(Qt.DockWidgetArea.RightDockWidgetArea | Qt.DockWidgetArea.BottomDockWidgetArea)
-        self.setMinimumWidth(340)
-        self.setMinimumHeight(230)
+        self.setMinimumWidth(280)
+        self.setMinimumHeight(180)
         self.setFeatures(
             QDockWidget.DockWidgetFeature.DockWidgetMovable
             | QDockWidget.DockWidgetFeature.DockWidgetFloatable

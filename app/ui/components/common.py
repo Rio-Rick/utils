@@ -6,6 +6,7 @@ from collections.abc import Iterable
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -80,27 +81,40 @@ def section_title(title: str, description: str = "") -> QWidget:
     return box
 
 
+class _ResponsivePageHeader(QWidget):
+    """Page title block with actions that wrap below the title when narrow."""
+
+    def __init__(self, title: str, description: str, actions: Iterable[QWidget]) -> None:
+        super().__init__()
+        self._layout = QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(18)
+        text = QWidget()
+        text_layout = QVBoxLayout(text)
+        text_layout.setContentsMargins(0, 0, 0, 0)
+        text_layout.setSpacing(4)
+        text_layout.addWidget(text_label(title, role="title"))
+        if description:
+            text_layout.addWidget(text_label(description, role="muted", wrap=True))
+        self._layout.addWidget(text, 1)
+        self._actions = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._actions.setContentsMargins(0, 0, 0, 0)
+        self._actions.setSpacing(8)
+        for action in actions:
+            self._actions.addWidget(action)
+        self._layout.addLayout(self._actions)
+
+    def resizeEvent(self, event) -> None:
+        narrow = self.width() < 760
+        self._layout.setDirection(QBoxLayout.Direction.TopToBottom if narrow else QBoxLayout.Direction.LeftToRight)
+        self._actions.setDirection(QBoxLayout.Direction.TopToBottom if self.width() < 420 else QBoxLayout.Direction.LeftToRight)
+        self._actions.setAlignment(Qt.AlignmentFlag.AlignRight)
+        super().resizeEvent(event)
+
+
 def page_header(title: str, description: str = "", actions: Iterable[QWidget] = ()) -> QWidget:
-    """Page title block with optional actions aligned to the right."""
-    root = QWidget()
-    layout = QHBoxLayout(root)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(18)
-    text = QWidget()
-    text_layout = QVBoxLayout(text)
-    text_layout.setContentsMargins(0, 0, 0, 0)
-    text_layout.setSpacing(4)
-    text_layout.addWidget(text_label(title, role="title"))
-    if description:
-        text_layout.addWidget(text_label(description, role="muted", wrap=True))
-    layout.addWidget(text, 1)
-    action_box = QHBoxLayout()
-    action_box.setContentsMargins(0, 0, 0, 0)
-    action_box.setSpacing(8)
-    for action in actions:
-        action_box.addWidget(action)
-    layout.addLayout(action_box)
-    return root
+    """Create a responsive page title block with optional actions."""
+    return _ResponsivePageHeader(title, description, actions)
 
 
 def badge(text: str, role: str = "badge") -> QLabel:

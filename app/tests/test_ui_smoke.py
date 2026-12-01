@@ -6,11 +6,13 @@ import threading
 from pathlib import Path
 
 from PIL import Image
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QBoxLayout, QPushButton
 
 from app.core.config_manager import ConfigManager
 from app.core.config_schema import Kind, Setting
 from app.core.services import Services
+from app.ui.components.common import page_header
 from app.ui.components.option_form import OptionForm
 from app.ui.components.worker import BackgroundTasks
 from app.ui.main_window import MainWindow
@@ -61,6 +63,20 @@ def test_option_form_coerces_values_and_reacts_to_visibility(qapp: QApplication)
     assert not form._rows["width"].isHidden()
 
 
+def test_page_header_moves_actions_below_title_when_narrow(qapp: QApplication) -> None:
+    actions = [QPushButton(text) for text in ("Import", "Export", "Validate", "Restore defaults")]
+    header = page_header("Settings", "Configure the application.", actions)
+    header.resize(540, 180)
+    header.show()
+    qapp.processEvents()
+    layout = header.layout()
+    assert isinstance(layout, QBoxLayout)
+    assert layout.direction() is QBoxLayout.Direction.TopToBottom
+    assert all(not action.geometry().isEmpty() for action in actions)
+    assert all(action.geometry().right() <= header.width() for action in actions)
+    header.close()
+
+
 def test_short_background_tasks_finish_on_the_gui_thread(qapp: QApplication, wait_until) -> None:
     tasks = BackgroundTasks(threads=1)
     gui_thread = threading.get_ident()
@@ -81,6 +97,7 @@ def test_main_window_navigation_and_configurable_sidebar(qapp: QApplication, ser
     try:
         window.show()
         qapp.processEvents()
+        assert not window.windowIcon().isNull()
         assert isinstance(window.stack.currentWidget(), DashboardPage)
         window.navigate("image")
         assert isinstance(window.stack.currentWidget(), CatalogPage)
@@ -111,6 +128,37 @@ def test_main_window_navigation_and_configurable_sidebar(qapp: QApplication, ser
         services.config.set("ui", "sidebar.collapsed", False, save=False)
         qapp.processEvents()
         assert window.sidebar.width() == 232
+    finally:
+        window.close()
+
+
+def test_narrow_window_reflows_tool_preview_and_jobs_panel(qapp: QApplication, services: Services) -> None:
+    services.config.set("app", "startup.check_dependencies", False, save=False)
+    services.config.set("ui", "window.remember_geometry", False, save=False)
+    window = MainWindow(services)
+    window.resize(820, 600)
+    try:
+        window.show()
+        window.navigate("tool:video.converter")
+        qapp.processEvents()
+        page = window.stack.currentWidget()
+        assert isinstance(page, ToolPage)
+        assert page._preview_column.isHidden()
+        assert window.dockWidgetArea(window.jobs_panel) == Qt.DockWidgetArea.BottomDockWidgetArea
+        header_bounds = page._option_header.geometry()
+        assert all(
+            header_bounds.contains(widget.geometry())
+            for widget in (page._preset_combo, page._save_preset, page._save_defaults)
+        )
+
+        window.jobs_panel.show()
+        qapp.processEvents()
+        assert window.jobs_panel.isVisible()
+        window.jobs_panel.hide()
+        window.resize(1280, 800)
+        qapp.processEvents()
+        assert not page._preview_column.isHidden()
+        assert window.dockWidgetArea(window.jobs_panel) == Qt.DockWidgetArea.RightDockWidgetArea
     finally:
         window.close()
 

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import logging
-from threading import Event
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QComboBox,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QInputDialog,
@@ -17,7 +18,6 @@ from PySide6.QtWidgets import (
     QSplitter,
     QVBoxLayout,
     QWidget,
-    QFileDialog,
 )
 
 from app.core.control import JobControl
@@ -66,6 +66,7 @@ class ToolPage(QWidget):
         self._scan_generation = 0
         self._preview_generation = 0
         self._preview_control: JobControl | None = None
+        self._preview_requested = bool(services.config.get("ui", "preview_visible", True))
         self._scan = ScanResult()
         self._items: list[WorkItem] = []
         self._sizes: dict[str, int] = {}
@@ -105,6 +106,7 @@ class ToolPage(QWidget):
         root.addWidget(self._availability)
 
         split = QSplitter(Qt.Orientation.Horizontal)
+        self._splitter = split
         split.setChildrenCollapsible(False)
         left = QWidget()
         left_layout = QVBoxLayout(left)
@@ -149,7 +151,7 @@ class ToolPage(QWidget):
         self._option_header.addWidget(text_label(tr("Processing settings"), role="heading"))
         self._option_header.addStretch(1)
         self._preset_combo = QComboBox()
-        self._preset_combo.setMinimumWidth(170)
+        self._preset_combo.setMinimumWidth(120)
         self._preset_combo.setToolTip(tr("Choose a saved preset"))
         self._preset_combo.currentIndexChanged.connect(self._select_preset)
         self._option_header.addWidget(self._preset_combo)
@@ -191,7 +193,7 @@ class ToolPage(QWidget):
         self.preview = PreviewPanel()
         right_layout.addWidget(self.preview, 1)
         self._preview_column = right
-        self._preview_column.setVisible(bool(services.config.get("ui", "preview_visible", True)))
+        self._update_preview_visibility()
         split.addWidget(left)
         split.addWidget(right)
         split.setStretchFactor(0, 3)
@@ -239,7 +241,18 @@ class ToolPage(QWidget):
 
     def set_preview_visible(self, visible: bool) -> None:
         """Show or hide the preview column."""
-        self._preview_column.setVisible(visible)
+        self._preview_requested = visible
+        self._update_preview_visibility()
+
+    def _update_preview_visibility(self) -> None:
+        visible = self._preview_requested and self.width() >= 960
+        if self._preview_column.isHidden() == visible:
+            self._preview_column.setVisible(visible)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if hasattr(self, "_preview_column"):
+            self._update_preview_visibility()
 
     def add_paths(self, paths: list[str] | tuple[str, ...]) -> None:
         """Add files/folders and scan them asynchronously."""

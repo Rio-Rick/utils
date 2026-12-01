@@ -1,46 +1,41 @@
 # Linux Media & Utility Toolkit
 
-**Current scope:** a working Phase 1 Linux desktop application. The delivered tools are an image converter and a video-to-contact-sheet processor; later-phase utilities are not yet implemented.
+A native Linux desktop application for batch media conversion, inspection, and everyday file utilities. The Qt interface stays responsive while the processing engine runs work in cancellable background jobs. Tools and their settings are registered independently, and shipped defaults plus the configuration reference are generated from each tool's schema.
 
-## English
+## Features
 
-### Features available now
+- **Images:** batch format conversion; resize, crop, rotate, flip, compress and preview; Base64 encode/decode; metadata and format inspection; image hashing and duplicate detection; comparison, palette extraction, color picking, watermarking, QR generation/reading, SVG-to-PNG, image-to-PDF, PDF-page rendering, and EXIF/privacy cleanup.
+- **Video:** convert MP4, MKV, AVI, MOV, WebM and GIF; trim, resize, rotate, set FPS/bitrate/codec, choose or remove audio streams, and generate smaller GIFs using frame rate, resolution, palette-color and dithering controls. Merge multiple videos after normalizing their stream layouts. Extract frames or create one or more contact sheets by time interval, frame interval, count, timestamps, keyframes, or automatic spacing.
+- **Audio:** convert MP3, WAV, FLAC, AAC, OGG, Opus and M4A; extract audio from video; trim, normalize, select a stream, change bitrate/sample rate/channels, merge tracks, inspect metadata, and generate waveform/spectrogram images.
+- **Files:** streaming hashes and checksum verification; file/folder size reports; MIME inspection; byte comparison and duplicate detection; collision-checked batch renaming; ZIP/TAR creation and safe extraction. 7-Zip and RAR support uses an optional system `7z` executable.
+- **Other utilities:** JSON/XML formatter, URL and Base64 text codec, Unix timestamp converter, UUID and secure password generators, color/unit converter, plus text/URL-to-QR generation.
+- **Workflow:** drag-and-drop files/folders, previews, configurable presets, a background job queue with progress/cancel/retry, processing history, dependency status, and a settings GUI for common and advanced options.
 
-- **Image Converter:** batch conversion, resize, crop, rotate/flip, compression, metadata controls, naming/output options, and before/after preview. Formats depend on the Pillow build; common PNG, JPEG, WebP, GIF, BMP, TIFF and ICO formats are available, while AVIF/SVG support depends on optional backends.
-- **Video to Contact Sheet:** choose frames by count, time interval, frame interval, timestamps, keyframes or automatic spacing; configure the grid, labels, output format and individual-frame export.
-- **Video Converter:** MP4, MKV, AVI, MOV, WebM and GIF output; quality presets, codec selection, resize, FPS, bitrate, trim, rotation, audio-track selection/removal and FFmpeg automatic hardware decoding. Encoder availability depends on the installed FFmpeg build.
-- **Audio Converter:** MP3, WAV, FLAC, AAC, OGG, OPUS and M4A output; extract audio from video, trim, normalize loudness, select a track, and change sample rate, channels and bitrate.
-- **Presets:** built-in image, video, audio and contact-sheet presets; create, edit, duplicate, delete, choose defaults, and import/export JSON bundles.
-- **Text utilities:** JSON/XML formatting, URL/Base64 conversion, Unix timestamps, UUID generation, colour/unit conversion and private password-file generation.
-- **Responsive processing:** file/folder drop, background scans and previews, a bounded job queue, progress, pause/cancel, retry and processing history.
-- **Settings:** dark/light/system appearance, configurable sidebar and dashboard, keyboard shortcuts, tool defaults, configuration validation and import/export.
-- **Optional dependencies:** missing tools are reported with install guidance; the app does not install packages or run `sudo`.
+The application never runs `sudo` or installs system dependencies. Optional tools report missing Python packages or executables with installation guidance. Media encoding support depends on the system FFmpeg build.
 
-Audio merge/visualization, the wider image/file utility catalog, and distribution packaging remain future work; they are not advertised as finished features.
+## Requirements
 
-### Requirements
-
-- Linux (Ubuntu, Linux Mint, Debian, Fedora, Arch Linux and derivatives).
+- Linux with a graphical desktop session (Ubuntu, Linux Mint, Debian, Fedora, Arch Linux, CachyOS, and derivatives).
 - Python 3.12 or newer.
-- FFmpeg for media conversion and frame extraction; FFprobe is recommended for richer metadata and keyframe listings. OpenCV is an optional frame-reading fallback for contact sheets.
-- A graphical desktop session. PySide6 supplies the Qt GUI runtime; a distro may still require Qt platform libraries.
+- FFmpeg for media conversion, audio visualization, and frame extraction. FFprobe is recommended for richer metadata and stream selection.
+- Optional: `7z` for 7-Zip/RAR archives; Python extras for OpenCV, SVG, HEIF, QR, and PDF tools.
 
-Install the system packages using your distribution's package manager. Examples:
+Install system packages with your distribution's package manager. Examples:
 
 ```bash
-# Ubuntu / Debian / Linux Mint (ensure the available Python is 3.12+)
+# Ubuntu / Debian / Linux Mint (use a release with Python 3.12+)
 sudo apt install python3 python3-venv ffmpeg
 
-# Fedora (ffmpeg-free has a reduced codec set)
+# Fedora
 sudo dnf install python3.12 ffmpeg-free
 
 # Arch Linux / CachyOS
 sudo pacman -S python ffmpeg
 ```
 
-On older releases, use a supported Python 3.12+ package source. Fedora users who need codecs omitted from `ffmpeg-free` can install FFmpeg from RPM Fusion. No install command is run by the application.
+Fedora's `ffmpeg-free` has a reduced codec set; install a compatible FFmpeg build if a required encoder is unavailable. The commands above are examples for the user to run; the application does not execute them.
 
-### Run from a source checkout
+## Run from a checkout
 
 ```bash
 git clone https://github.com/Rio-Rick/utils.git
@@ -51,73 +46,100 @@ python3.12 -m venv .venv
 .venv/bin/python -m app.main
 ```
 
-Or run `./scripts/run-dev.sh`; set `PYTHON=python3.12` if `python3` is not the required version. The launcher creates `.venv` if needed and installs the runtime requirements before starting the GUI.
+Alternatively, `./scripts/run-dev.sh` creates `.venv` if needed, installs runtime requirements, and starts the GUI. Set `PYTHON=python3.12` if `python3` is not version 3.12 or newer.
 
-Optional Python backends can be installed from the project root:
+Install an editable package (including the `linux-media-toolkit` command) with:
 
 ```bash
-.venv/bin/python -m pip install -e ".[opencv,svg,heif]"
+.venv/bin/python -m pip install -e .
+./scripts/install-desktop.sh
 ```
 
-The matching system packages (for example `ffmpeg`, `librsvg` or ImageMagick) can also be installed separately. Configure custom executable paths in **Settings → Advanced**. The app detects dependencies in the background and never invokes an installer.
+The desktop launcher and icon are installed for the current user, without `sudo`.
 
-### Usage and configuration
+### Optional Python backends
 
-Choose **Image Tools → Image Converter** or **Video Tools → Video to Contact Sheet**, drop files or folders, adjust the visible options, then start processing. Advanced controls are disclosed separately. Use the Jobs panel for progress, logs, cancellation and retry; completed jobs are available in **History**.
+Install all optional backends, or only the features you need:
 
-Routine configuration is available in the **Settings** page. Defaults are documented in [`docs/configuration.md`](docs/configuration.md). In a source checkout, only changed values are saved under `config/user/`; installed runs use `$XDG_CONFIG_HOME/linux-media-toolkit/` (normally `~/.config/linux-media-toolkit/`). Regenerate shipped defaults and the configuration reference after changing setting definitions with:
+```bash
+.venv/bin/python -m pip install -e ".[all]"
+# Individual extras: opencv, svg, heif, qr, pdf
+```
+
+- **OpenCV:** fallback frame reader and QR decoding.
+- **CairoSVG:** SVG rendering when no system `rsvg-convert`/ImageMagick backend is selected.
+- **pillow-heif:** HEIF/HEIC image input.
+- **qrcode:** QR code generation.
+- **pypdfium2:** PDF pages to images.
+
+Custom FFmpeg/FFprobe and other executable locations can be configured in **Settings → Dependencies**. Missing optional backends do not prevent the application from starting.
+
+## AppImage
+
+The AppImage build uses PyInstaller and AppImageKit. It bundles the Python application and Qt runtime; FFmpeg remains a system dependency.
+
+```bash
+.venv/bin/python -m pip install -e ".[packaging]"
+# Install appimagetool from AppImageKit and make it available on PATH.
+./scripts/build-appimage.sh
+```
+
+Set `PYTHON`, `APPIMAGETOOL`, or `OUTPUT` to override the corresponding build command or output path. The default artifact is written under `build/`.
+
+## Usage and configuration
+
+Choose a tool from the sidebar, drop files or folders, adjust its basic settings, then expand **Advanced** when needed. The **Video Converter** is under **Video Tools**; GIF palette colors, dithering, resolution, and FPS are visible when GIF is selected. Use **Video Merger** for multiple inputs. Contact-sheet jobs can save individual frames as well as sheets.
+
+The **Jobs** panel shows progress, logs, cancellation, pause/resume where supported, and retry. Completed jobs are searchable in **History**. Presets can be created, duplicated, edited, deleted, selected as defaults, and imported/exported as JSON.
+
+Routine configuration is available in **Settings**. See [`docs/configuration.md`](docs/configuration.md) for every schema-backed setting. In a source checkout, only user overrides are written under `config/user/`; installed runs use `$XDG_CONFIG_HOME/linux-media-toolkit/` (normally `~/.config/linux-media-toolkit/`). Editing schema definitions requires regenerating the shipped defaults and reference:
 
 ```bash
 .venv/bin/python scripts/gen_config.py
 .venv/bin/python scripts/gen_config.py --check
 ```
 
-### Tests
+## Development and tests
 
 ```bash
-.venv/bin/python -m pip install -e ".[dev]"
-.venv/bin/python -m pytest
+.venv/bin/python -m pip install -e ".[dev,all]"
+QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest
+.venv/bin/ruff check
 ```
 
-The GUI tests use Qt's offscreen platform. FFmpeg integration tests are skipped when the executable is unavailable.
+Qt tests use the offscreen platform. Tests that require FFmpeg, 7-Zip, PDF rendering, or other optional backends are skipped or exercise the missing-dependency message when the backend is unavailable.
 
 ## Bahasa Indonesia
 
-### Fitur yang sudah tersedia
+Linux Media & Utility Toolkit adalah aplikasi desktop Linux untuk konversi batch, inspeksi, dan pemrosesan media/file. GUI Qt tetap responsif karena pekerjaan berjalan di background dan mendukung progress, pembatalan, retry, serta riwayat job.
 
-- **Image Converter:** konversi batch, resize, crop, rotasi/flip, kompresi, pengaturan metadata, nama/lokasi output, dan pratinjau sebelum/sesudah. Format bergantung pada build Pillow; PNG, JPEG, WebP, GIF, BMP, TIFF, dan ICO umum tersedia, sedangkan AVIF/SVG bergantung pada backend opsional.
-- **Video ke Contact Sheet:** pilih frame berdasarkan jumlah, interval waktu/frame, timestamp, keyframe, atau jarak otomatis; atur grid, label, format output, dan ekspor frame satu per satu.
-- **Video Converter:** output MP4, MKV, AVI, MOV, WebM, dan GIF; preset kualitas, pilihan codec, resize, FPS, bitrate, trim, rotasi, pemilihan/penghapusan audio track, serta decoding hardware otomatis dari FFmpeg. Ketersediaan encoder bergantung pada build FFmpeg.
-- **Audio Converter:** output MP3, WAV, FLAC, AAC, OGG, OPUS, dan M4A; ekstrak audio dari video, trim, normalisasi loudness, pilih track, dan ubah sample rate, channel, serta bitrate.
-- **Preset:** preset bawaan untuk image, video, audio, dan contact sheet; buat, edit, duplikat, hapus, pilih default, serta import/export bundel JSON.
-- **Utilitas teks:** format JSON/XML, konversi URL/Base64, timestamp Unix, generator UUID, konversi warna/unit, dan pembuatan file password privat.
-- **Pemrosesan responsif:** drag-and-drop file/folder, pemindaian dan pratinjau di background, antrean job terbatas, progress, pause/cancel, retry, dan riwayat.
-- **Settings:** tema dark/light/system, sidebar dan dashboard yang dapat diatur, shortcut, default tool, validasi konfigurasi, serta import/export.
-- **Dependency opsional:** dependency yang tidak tersedia dilaporkan dengan petunjuk instalasi; aplikasi tidak menginstal paket dan tidak menjalankan `sudo`.
+### Fitur
 
-Merge/visualisasi audio, katalog image/file utility yang lebih luas, dan packaging distribusi masih termasuk phase berikutnya—belum diklaim selesai.
+- **Image:** konversi format batch; resize, crop, rotasi, flip, kompresi, dan preview; Base64; viewer metadata/format; hash dan pencari duplikat; perbandingan, ekstraksi palet, color picker, watermark, QR generator/reader, SVG ke PNG, image ke PDF, render halaman PDF, serta penghapusan metadata EXIF.
+- **Video:** konversi MP4, MKV, AVI, MOV, WebM, GIF; trim, resize, rotasi, FPS/bitrate/codec, pilih atau hapus audio stream, dan kontrol ukuran GIF melalui FPS, resolusi, jumlah warna palet, serta dithering. Gabungkan beberapa video dengan normalisasi stream. Ekstrak frame atau buat contact sheet berdasarkan interval waktu/frame, jumlah, timestamp, keyframe, atau jarak otomatis.
+- **Audio:** konversi MP3, WAV, FLAC, AAC, OGG, Opus, M4A; ekstrak audio dari video; trim, normalisasi, pilih stream, ubah bitrate/sample rate/channel, gabungkan track, lihat metadata, dan buat gambar waveform/spectrogram.
+- **File:** hash streaming dan verifikasi checksum; laporan ukuran file/folder; inspeksi MIME; perbandingan byte dan duplikat; batch rename yang memeriksa bentrok nama; buat/ekstrak ZIP/TAR dengan ekstraksi aman. Dukungan 7-Zip/RAR memakai executable `7z` opsional.
+- **Utilitas lain:** formatter JSON/XML, codec URL/Base64, konverter Unix timestamp, generator UUID/password aman, konverter warna/unit, dan QR dari teks/URL.
+- **Workflow:** drag-and-drop, preview, preset, job queue background, progress/cancel/retry, history, status dependency, serta halaman Settings untuk konfigurasi dasar dan lanjutan.
 
-### Persyaratan
+Dependency opsional yang tidak tersedia menampilkan petunjuk instalasi dan tidak menggagalkan startup. Aplikasi tidak menjalankan `sudo` atau menginstal paket otomatis. Dukungan encoder media bergantung pada build FFmpeg sistem.
 
-- Linux (Ubuntu, Linux Mint, Debian, Fedora, Arch Linux, dan turunannya).
-- Python 3.12 atau lebih baru.
-- FFmpeg untuk konversi media dan ekstraksi frame; FFprobe disarankan untuk metadata lebih lengkap dan daftar keyframe. OpenCV dapat menjadi backend pembacaan frame contact sheet opsional.
-- Sesi desktop grafis. PySide6 menyediakan runtime GUI Qt; beberapa distro mungkin memerlukan library platform Qt.
+### Persyaratan dan instalasi
 
-Pasang paket sistem menggunakan package manager distro. Contoh:
+Gunakan Linux dengan desktop grafis, Python 3.12+, dan FFmpeg. FFprobe disarankan; executable `7z` dibutuhkan untuk arsip 7-Zip/RAR.
 
 ```bash
-# Ubuntu / Debian / Linux Mint (pastikan Python tersedia versi 3.12+)
+# Ubuntu / Debian / Linux Mint (gunakan rilis dengan Python 3.12+)
 sudo apt install python3 python3-venv ffmpeg
 
-# Fedora (ffmpeg-free memiliki codec yang lebih terbatas)
+# Fedora
 sudo dnf install python3.12 ffmpeg-free
 
 # Arch Linux / CachyOS
 sudo pacman -S python ffmpeg
 ```
 
-Pada rilis lama, gunakan sumber paket Python 3.12+ yang didukung distro. Pengguna Fedora yang memerlukan codec di luar `ffmpeg-free` dapat memasang FFmpeg dari RPM Fusion. Aplikasi tidak menjalankan perintah instalasi.
+Perintah tersebut dijalankan manual oleh pengguna; aplikasi tidak menjalankan installer.
 
 ### Menjalankan dari source
 
@@ -130,32 +152,24 @@ python3.12 -m venv .venv
 .venv/bin/python -m app.main
 ```
 
-Alternatifnya, jalankan `./scripts/run-dev.sh`; isi `PYTHON=python3.12` jika `python3` bukan versi yang sesuai. Launcher membuat `.venv` bila belum ada, memasang runtime requirements, lalu menjalankan GUI.
-
-Backend Python opsional dapat dipasang dari root project:
+Atau gunakan `./scripts/run-dev.sh`. Set `PYTHON=python3.12` jika `python3` bukan versi yang sesuai. Pasang package editable dan launcher desktop user-level dengan:
 
 ```bash
-.venv/bin/python -m pip install -e ".[opencv,svg,heif]"
+.venv/bin/python -m pip install -e .
+./scripts/install-desktop.sh
 ```
 
-Paket sistem terkait (misalnya `ffmpeg`, `librsvg`, atau ImageMagick) dapat dipasang terpisah. Atur lokasi executable khusus melalui **Settings → Advanced**. Aplikasi mendeteksi dependency di background dan tidak menjalankan installer.
+Backend Python opsional dapat dipasang sekaligus dengan `.venv/bin/python -m pip install -e ".[all]"`. Extra yang tersedia: `opencv`, `svg`, `heif`, `qr`, dan `pdf`. Atur lokasi executable khusus melalui **Settings → Dependencies**.
 
-### Penggunaan dan konfigurasi
+### AppImage, konfigurasi, dan tes
 
-Pilih **Image Tools → Image Converter** atau **Video Tools → Video to Contact Sheet**, masukkan file/folder, atur opsi yang diperlukan, lalu mulai proses. Opsi lanjutan ditampilkan secara bertahap. Panel Jobs menampilkan progress, log, cancel, dan retry; job selesai dapat dilihat di **History**.
+Install extra build dan `appimagetool`, lalu jalankan `./scripts/build-appimage.sh`. AppImage membundel aplikasi dan Qt, tetapi FFmpeg tetap merupakan dependency sistem.
 
-Pengaturan umum tersedia di halaman **Settings**. Default dijelaskan di [`docs/configuration.md`](docs/configuration.md). Dalam source checkout, hanya nilai yang diubah disimpan di `config/user/`; instalasi memakai `$XDG_CONFIG_HOME/linux-media-toolkit/` (biasanya `~/.config/linux-media-toolkit/`). Setelah mengubah definisi setting, buat ulang default dan referensi konfigurasi:
+Pengaturan umum tersedia di **Settings**; daftar lengkap ada di [`docs/configuration.md`](docs/configuration.md). Source checkout menyimpan override di `config/user/`, sedangkan instalasi memakai `$XDG_CONFIG_HOME/linux-media-toolkit/`. Regenerasi schema:
 
 ```bash
 .venv/bin/python scripts/gen_config.py
 .venv/bin/python scripts/gen_config.py --check
 ```
 
-### Pengujian
-
-```bash
-.venv/bin/python -m pip install -e ".[dev]"
-.venv/bin/python -m pytest
-```
-
-Tes GUI menggunakan Qt offscreen. Tes integrasi FFmpeg akan dilewati jika executable tidak tersedia.
+Tes lengkap: `.venv/bin/python -m pip install -e ".[dev,all]"` lalu `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest`.

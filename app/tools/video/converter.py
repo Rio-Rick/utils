@@ -11,9 +11,22 @@ from app.core.errors import ToolError
 from app.core.formatting import human_size
 from app.core.naming import OutputPlanner
 from app.engines.ffmpeg_engine import VIDEO_EXTENSIONS, FFmpegConfig, MediaInfo, probe
-from app.engines.media_conversion import convert_to_target, parse_seconds, seconds_arg, stream_index
+from app.engines.media_conversion import (
+    convert_to_target,
+    parse_seconds,
+    seconds_arg,
+    stream_index,
+)
 from app.engines.process import path_arg
-from app.tools.base import BatchTool, Category, ItemResult, RunContext, WorkItem, output_settings, register_tool
+from app.tools.base import (
+    BatchTool,
+    Category,
+    ItemResult,
+    RunContext,
+    WorkItem,
+    output_settings,
+    register_tool,
+)
 
 VIDEO_FORMATS = ("mp4", "mkv", "avi", "mov", "webm", "gif")
 _RESOLUTIONS = ("original", "2160", "1440", "1080", "720", "480", "360", "240", "custom")
@@ -45,6 +58,7 @@ OPTIONS: tuple[Setting, ...] = (
         "preset", Kind.CHOICE, "balanced", "Quality preset",
         "Original copies streams; the other presets re-encode. Custom exposes encoder controls.",
         choices=_PRESET_VALUES, group="Quality",
+        visible_if={"format": ("mp4", "mkv", "avi", "mov", "webm")},
         choice_labels={
             "original": "Original (stream copy)",
             "high": "High quality",
@@ -55,14 +69,24 @@ OPTIONS: tuple[Setting, ...] = (
     ),
     Setting(
         "resolution", Kind.CHOICE, "original", "Resolution",
-        "Height-based resize preserves aspect ratio. Original keeps the input dimensions.",
+        "Height-based resize preserves aspect ratio. Lower resolutions make GIF files smaller too.",
         choices=_RESOLUTIONS,
         choice_labels={**{value: f"{value}p" for value in _RESOLUTIONS[1:-1]}, "original": "Original size", "custom": "Custom"},
         group="Video",
     ),
     Setting("custom.width", Kind.INT, 1280, "Maximum width", "0 = use the automatic width.", minimum=0, maximum=16384, unit="px", group="Video", visible_if={"resolution": ("custom",)}),
     Setting("custom.height", Kind.INT, 720, "Maximum height", "0 = use the automatic height.", minimum=0, maximum=16384, unit="px", group="Video", visible_if={"resolution": ("custom",)}),
-    Setting("fps", Kind.FLOAT, 0.0, "Frame rate", "0 keeps the source frame rate.", minimum=0, maximum=240, unit="fps", group="Video"),
+    Setting("fps", Kind.FLOAT, 0.0, "Frame rate", "0 keeps the source rate (GIF defaults to 12 fps). Lower rates reduce GIF size.", minimum=0, maximum=240, unit="fps", group="Video"),
+    Setting(
+        "gif.colors", Kind.INT, 256, "GIF palette colours",
+        "Maximum colours in the GIF palette. Fewer colours reduce file size, with some loss of colour detail.",
+        minimum=2, maximum=256, group="GIF", visible_if={"format": ("gif",)},
+    ),
+    Setting(
+        "gif.dither", Kind.CHOICE, "sierra2_4a", "GIF dithering",
+        "No dithering often creates smaller files; dithering can make gradients look smoother.",
+        choices=("none", "bayer", "sierra2_4a"), group="GIF", visible_if={"format": ("gif",)},
+    ),
     Setting(
         "rotate", Kind.CHOICE, "0", "Rotate",
         "Additional rotation applied clockwise to the displayed video.",
@@ -81,21 +105,23 @@ OPTIONS: tuple[Setting, ...] = (
         "video.codec", Kind.CHOICE, "auto", "Video codec",
         "Auto selects a codec suitable for the chosen container.",
         choices=("auto", "copy", "h264", "hevc", "av1", "vp9", "mpeg4"), advanced=True, group="Video",
+        visible_if={"format": ("mp4", "mkv", "avi", "mov", "webm")},
     ),
     Setting(
         "video.crf", Kind.INT, 23, "Quality (CRF)", "Lower values preserve more detail; ignored when using a bitrate.",
-        minimum=0, maximum=51, advanced=True, group="Video", visible_if={"preset": ("custom",)},
+        minimum=0, maximum=51, advanced=True, group="Video",
+        visible_if={"preset": ("custom",), "format": ("mp4", "mkv", "avi", "mov", "webm")},
     ),
     Setting(
         "video.bitrate_kbps", Kind.INT, 0, "Video bitrate", "0 uses the quality value (CRF).",
         minimum=0, maximum=200_000, unit="kb/s", advanced=True, group="Video",
-        visible_if={"preset": ("custom",)},
+        visible_if={"preset": ("custom",), "format": ("mp4", "mkv", "avi", "mov", "webm")},
     ),
     Setting(
         "video.encoder_preset", Kind.CHOICE, "medium", "Encoder speed",
         "Slower presets can improve compression efficiency.",
         choices=("ultrafast", "fast", "medium", "slow"), advanced=True, group="Video",
-        visible_if={"preset": ("custom",)},
+        visible_if={"preset": ("custom",), "format": ("mp4", "mkv", "avi", "mov", "webm")},
     ),
     Setting(
         "audio.codec", Kind.CHOICE, "auto", "Audio codec",
@@ -270,10 +296,14 @@ class VideoConverter(BatchTool):
                     if not any(part.startswith("fps=") for part in filters):
                         filters.insert(0, "fps=12")
                     chain = ",".join(filters) or "null"
+                    filter_graph = (
+                        f"[0:{info.video_streams[video_index].index}]{chain},split[a][b];"
+                        f"[a]palettegen=max_colors={int(options['gif.colors'])}[p];"
+                        f"[b][p]paletteuse=dither={options['gif.dither']}[vout]"
+                    )
                     argv.extend((
                         "-filter_complex",
-                        f"[0:{info.video_streams[video_index].index}]{chain},split[a][b];"
-                        "[a]palettegen[p];[b][p]paletteuse[vout]",
+                        filter_graph,
                         "-map", "[vout]", "-an", "-loop", "0",
                     ))
                 else:

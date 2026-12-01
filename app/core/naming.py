@@ -17,7 +17,7 @@ import os
 import re
 import string
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -289,3 +289,15 @@ def _real(path: Path) -> Path:
         return path.resolve()
     except (OSError, RuntimeError):
         return path.absolute()
+
+
+def guard_output_sources(target: OutputTarget, sources: Iterable[Path]) -> None:
+    """Prevent a configurable output name from replacing any input in a multi-file job."""
+    output = _real(target.path)
+    for source in sources:
+        if output == _real(Path(source)):
+            target.discard()
+            raise ToolError(
+                f"Output would overwrite an input file: {source}",
+                hint="Choose a different output name or folder.",
+            )

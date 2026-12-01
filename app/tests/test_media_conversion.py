@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -10,11 +11,16 @@ from app.core.errors import ProcessError, ToolError
 from app.core.formatting import human_size
 from app.core.naming import OutputPlanner
 from app.engines.ffmpeg_engine import FFmpegConfig, probe
-from app.engines.media_conversion import convert_to_target, parse_seconds, progress_duration
+from app.engines.media_conversion import (
+    convert_to_target,
+    parse_seconds,
+    progress_duration,
+)
 from app.engines.process import path_arg
 from app.tools.audio.converter import AudioConverter
 from app.tools.base import RunContext, WorkItem
 from app.tools.video.converter import VideoConverter
+from app.tools.video.merger import VideoMerger
 
 
 @pytest.fixture
@@ -37,6 +43,13 @@ def video_tool(services) -> VideoConverter:
 def audio_tool(services) -> AudioConverter:
     tool = services.plugins.get("audio.converter")
     assert isinstance(tool, AudioConverter)
+    return tool
+
+
+@pytest.fixture
+def video_merger(services) -> VideoMerger:
+    tool = services.plugins.get("video.merger")
+    assert isinstance(tool, VideoMerger)
     return tool
 
 
@@ -64,6 +77,15 @@ def test_audio_tool_accepts_video_as_an_extraction_source(audio_tool: AudioConve
     assert "wav" in audio_tool.supported_extensions()
     options = audio_tool.validate_options({"format": "wav", "normalize": True, "channels": "mono"})
     assert (options["format"], options["normalize"], options["channels"]) == ("wav", True, "mono")
+
+
+def test_video_merger_rejects_incompatible_codec_and_quality_settings(video_merger: VideoMerger) -> None:
+    with pytest.raises(ToolError, match="WebM supports"):
+        video_merger.validate_options({"format": "webm", "video.codec": "h264"})
+    with pytest.raises(ToolError, match="only supported by WebM"):
+        video_merger.validate_options({"format": "mp4", "video.codec": "vp9"})
+    with pytest.raises(ToolError, match="between 0 and 51"):
+        video_merger.validate_options({"preset": "custom", "video.codec": "auto", "video.crf": 55})
 
 
 def test_ffmpeg_output_is_published_atomically_and_partial_files_are_removed(tmp_path: Path) -> None:
@@ -169,6 +191,126 @@ def test_video_converter_can_write_a_trimmed_gif(
         assert gif.format == "GIF"
         assert gif.n_frames > 1
         assert gif.size == (160, 90)
+
+
+@pytest.mark.ffmpeg
+def test_video_merger_joins_multiple_inputs_with_normalized_streams(
+    video_merger: VideoMerger,
+    ff_services,
+    sample_video: Path,
+    tmp_path: Path,
+    media_tools,
+) -> None:
+    options = video_merger.resolve_options(
+        ff_services,
+        overrides={
+            **_output_options(tmp_path / "merged-video"),
+            "format": "mp4",
+            "preset": "balanced",
+            "resolution": "custom",
+            "custom.width": 160,
+            "custom.height": 90,
+            "fps": 15.0,
+            "audio.mode": "include",
+            "audio.sample_rate": "44100",
+            "audio.channels": "stereo",
+            "audio.normalize": True,
+        },
+    )
+    result = video_merger.run_item(
+        WorkItem(
+            sample_video,
+            label="2 videos",
+            extra={"index": 1, "sources": [str(sample_video), str(sample_video)]},
+        ),
+        options,
+        RunContext(ff_services),
+    )
+    output = result.primary_output
+    assert output is not None and output.is_file()
+    info = probe(output, FFmpegConfig(ffmpeg=media_tools.ffmpeg, ffprobe=media_tools.ffprobe))
+    assert info.video is not None
+    assert info.video.display_size == (160, 90)
+    assert info.video.fps == pytest.approx(15, abs=0.1)
+    assert info.audio_streams
+    assert info.audio_streams[0].sample_rate == 44_100
+    assert info.duration == pytest.approx(20, abs=0.5)
+
+
+@pytest.mark.ffmpeg
+def test_video_merger_refuses_to_replace_a_secondary_input(
+    video_merger: VideoMerger,
+    ff_services,
+    sample_video: Path,
+    tmp_path: Path,
+) -> None:
+    secondary = tmp_path / f"{sample_video.stem}_merged.mp4"
+    shutil.copyfile(sample_video, secondary)
+    original = secondary.read_bytes()
+    options = video_merger.resolve_options(
+        ff_services,
+        overrides={
+            **_output_options(tmp_path),
+            "output.naming_template": "{name}",
+            "output.overwrite": "overwrite",
+            "format": "mp4",
+        },
+    )
+    with pytest.raises(ToolError, match="overwrite an input file"):
+        video_merger.run_item(
+            WorkItem(sample_video, extra={"index": 1, "sources": [str(sample_video), str(secondary)]}),
+            options,
+            RunContext(ff_services),
+        )
+    assert secondary.read_bytes() == original
+
+
+@pytest.mark.ffmpeg
+def test_gif_controls_reduce_frame_count_dimensions_and_file_size(
+    video_tool: VideoConverter,
+    ff_services,
+    sample_video: Path,
+    tmp_path: Path,
+) -> None:
+    large = video_tool.resolve_options(
+        ff_services,
+        overrides={
+            **_output_options(tmp_path / "large-gif"),
+            "format": "gif",
+            "resolution": "original",
+            "fps": 12.0,
+            "gif.colors": 256,
+            "gif.dither": "sierra2_4a",
+        },
+    )
+    small = video_tool.resolve_options(
+        ff_services,
+        overrides={
+            **_output_options(tmp_path / "small-gif"),
+            "format": "gif",
+            "resolution": "custom",
+            "custom.width": 160,
+            "custom.height": 90,
+            "fps": 5.0,
+            "gif.colors": 32,
+            "gif.dither": "none",
+        },
+    )
+    large_output = video_tool.run_item(
+        WorkItem(sample_video, extra={"index": 1}),
+        large,
+        RunContext(ff_services),
+    ).primary_output
+    small_output = video_tool.run_item(
+        WorkItem(sample_video, extra={"index": 1}),
+        small,
+        RunContext(ff_services),
+    ).primary_output
+    assert large_output is not None and small_output is not None
+    assert large_output.stat().st_size > small_output.stat().st_size
+    with Image.open(large_output) as large_gif, Image.open(small_output) as small_gif:
+        assert large_gif.n_frames > small_gif.n_frames
+        assert small_gif.size == (160, 90)
 
 
 @pytest.mark.ffmpeg

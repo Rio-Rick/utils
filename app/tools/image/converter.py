@@ -14,7 +14,15 @@ from app.core.formatting import human_size, reduction_text
 from app.core.naming import OutputPlanner
 from app.engines import image_engine as engine
 from app.engines.image_engine import ConvertSettings, Prepared
-from app.tools.base import BatchTool, Category, ItemResult, RunContext, WorkItem, output_settings, register_tool
+from app.tools.base import (
+    BatchTool,
+    Category,
+    ItemResult,
+    RunContext,
+    WorkItem,
+    output_settings,
+    register_tool,
+)
 
 if TYPE_CHECKING:
     from app.core.services import Services
@@ -155,8 +163,11 @@ OPTIONS: tuple[Setting, ...] = (
             "Lossless methods (lzw, deflate, packbits) or 'jpeg' (lossy, RGB / grey only).",
             choices=("none", "lzw", "deflate", "packbits", "jpeg"), advanced=True, group="TIFF",
             visible_if={"format": ("tiff", "same")}),
-    Setting("gif.colors", Kind.INT, 256, "GIF colours", "Number of palette colours (2-256).", minimum=2, maximum=256,
-            advanced=True, group="GIF", visible_if={"format": ("gif", "same")}),
+    Setting(
+        "gif.colors", Kind.INT, 256, "GIF palette colours",
+        "Fewer colours reduce GIF file size, with some loss of colour detail.",
+        minimum=2, maximum=256, group="GIF", visible_if={"format": ("gif", "same")},
+    ),
     Setting("ico.sizes", Kind.LIST, ["16", "32", "48", "64", "128", "256"], "Icon sizes",
             "Sizes (pixels, square) stored in the .ico file.", choices=_ICO_SIZES, advanced=True,
             group="ICO", visible_if={"format": ("ico", "same")}),

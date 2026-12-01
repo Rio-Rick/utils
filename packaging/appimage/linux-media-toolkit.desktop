@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Linux Media & Utility Toolkit
+Name[id]=Linux Media & Utility Toolkit
+Comment=Convert and inspect media, files, and utility data
+Comment[id]=Konversi dan periksa media, file, dan berbagai data utilitas
+Exec=AppRun
+Icon=linux-media-toolkit
+Terminal=false
+Categories=AudioVideo;Graphics;Utility;
+StartupNotify=true
+StartupWMClass=linux-media-toolkit

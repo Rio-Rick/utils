@@ -5,21 +5,22 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
     QMessageBox,
     QPushButton,
-    QDialog,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
+from app import paths
 from app.core.job_manager import JobManager
 from app.core.services import Services
 from app.tools.base import BatchTool, Category
@@ -86,7 +87,8 @@ class MainWindow(QMainWindow):
         self.jobs = JobManager(services, self)
         self.theme = ThemeManager(services.config, QApplication.instance(), self)
         self.theme.changed.connect(self._rebuild_sidebar)
-        self.setWindowIcon(icons.icon("other", 32))
+        app_icon = paths.resources_dir() / "linux-media-toolkit.svg"
+        self.setWindowIcon(QIcon(str(app_icon)) if app_icon.is_file() else icons.icon("other", 32))
         self._build_shell()
         self.jobs_panel = JobsPanel(self.jobs, self)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.jobs_panel)
@@ -552,8 +554,19 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        if hasattr(self, "jobs_panel"):
+            self._update_jobs_dock_area()
         if hasattr(self, "toast"):
             self.toast.position()
+
+    def _update_jobs_dock_area(self) -> None:
+        area = Qt.DockWidgetArea.BottomDockWidgetArea if self.width() < 1100 else Qt.DockWidgetArea.RightDockWidgetArea
+        if self.dockWidgetArea(self.jobs_panel) == area:
+            return
+        visible = not self.jobs_panel.isHidden()
+        self.removeDockWidget(self.jobs_panel)
+        self.addDockWidget(area, self.jobs_panel)
+        self.jobs_panel.setVisible(visible)
 
     def closeEvent(self, event) -> None:
         if self._closed:
