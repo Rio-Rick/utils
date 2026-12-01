@@ -164,6 +164,30 @@ def test_narrow_window_reflows_tool_preview_and_jobs_panel(qapp: QApplication, s
         window.close()
 
 
+def test_dashboard_sections_remain_reachable_in_a_short_window(qapp: QApplication, services: Services) -> None:
+    services.config.set("app", "startup.check_dependencies", False, save=False)
+    services.config.set("ui", "window.remember_geometry", False, save=False)
+    window = MainWindow(services)
+    window.resize(820, 600)
+    try:
+        window.show()
+        qapp.processEvents()
+        dashboard = window.stack.currentWidget()
+        assert isinstance(dashboard, DashboardPage)
+        assert dashboard._quick_action_columns == 2
+        assert dashboard._scroll.verticalScrollBar().maximum() > 0
+        assert dashboard._scroll.horizontalScrollBar().maximum() == 0
+        assert dashboard._content.width() <= dashboard._scroll.viewport().width()
+        assert "dependencies" in dashboard._sections
+
+        window.resize(1280, 800)
+        qapp.processEvents()
+        assert dashboard._quick_action_columns == 4
+        assert dashboard._scroll.horizontalScrollBar().maximum() == 0
+    finally:
+        window.close()
+
+
 def test_catalog_scrolls_and_reflows_without_clipping(qapp: QApplication, services: Services) -> None:
     page = CatalogPage(Category.IMAGE, services)
     try:

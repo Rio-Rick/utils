@@ -5,9 +5,8 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -15,6 +14,8 @@ from PySide6.QtWidgets import (
     QLabel,
     QProgressBar,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -36,6 +37,8 @@ class _HistoryChanged(QObject):
 class DashboardPage(QWidget):
     """Dashboard whose visible sections and order come from ``ui.dashboard.sections``."""
 
+    WIDE_QUICK_ACTIONS_MIN_WIDTH = 950
+
     open_route = Signal(str)
     favorite_changed = Signal(str, bool)
 
@@ -51,6 +54,9 @@ class DashboardPage(QWidget):
         self.jobs = jobs
         self.tasks = tasks
         self._sections: dict[str, QWidget] = {}
+        self._quick_action_grid: QGridLayout | None = None
+        self._quick_action_buttons: list[QPushButton] = []
+        self._quick_action_columns = 0
         self._deps_checked = False
         self._history_signal = _HistoryChanged(self)
         self._history_signal.fired.connect(self.refresh)
@@ -58,21 +64,39 @@ class DashboardPage(QWidget):
         self._unsubscribe_config = services.config.subscribe(self._config_changed)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(24, 20, 24, 20)
-        root.setSpacing(18)
+        root.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea(self)
+        self._scroll = scroll
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        content = QWidget()
+        self._content = content
+        content.setMinimumWidth(0)
+        content.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(24, 20, 24, 20)
+        content_layout.setSpacing(18)
         greeting = tr("Your media workspace")
         description = tr("Convert, inspect and organize files with focused tools and a responsive job queue.")
-        root.addWidget(page_header(greeting, description))
-        self._root = root
+        content_layout.addWidget(page_header(greeting, description))
+        self._root = content_layout
         self._container = QWidget()
         self._sections_layout = QVBoxLayout(self._container)
         self._sections_layout.setContentsMargins(0, 0, 0, 0)
         self._sections_layout.setSpacing(16)
-        root.addWidget(self._container)
-        root.addStretch(1)
+        content_layout.addWidget(self._container)
+        content_layout.addStretch(1)
+        scroll.setWidget(content)
+        root.addWidget(scroll)
         self._rebuild()
         self._connect_jobs()
         self._check_dependencies()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._reflow_quick_actions()
 
     def closeEvent(self, event) -> None:
         self._dispose()
@@ -103,6 +127,9 @@ class DashboardPage(QWidget):
         QTimer.singleShot(100, self.refresh)
 
     def _rebuild(self) -> None:
+        self._quick_action_grid = None
+        self._quick_action_buttons = []
+        self._quick_action_columns = 0
         while self._sections_layout.count():
             item = self._sections_layout.takeAt(0)
             widget = item.widget()
@@ -168,7 +195,8 @@ class DashboardPage(QWidget):
             layout.addWidget(text_label(tr("No enabled tools are installed."), role="muted"))
             return frame
         grid = QGridLayout()
-        grid.setHorizontalSpacing(8)
+        self._quick_action_grid = grid
+        grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(8)
         for index, tool in enumerate(tools[:8]):
             button = QPushButton()
@@ -177,9 +205,26 @@ class DashboardPage(QWidget):
             button.setText(tool.name)
             button.setToolTip(tool.description)
             button.clicked.connect(lambda _checked=False, tool_id=tool.id: self.open_route.emit(f"tool:{tool_id}"))
-            grid.addWidget(button, index // 4, index % 4)
+            self._quick_action_buttons.append(button)
+        self._reflow_quick_actions()
         layout.addLayout(grid)
         return frame
+
+    def _reflow_quick_actions(self) -> None:
+        grid = self._quick_action_grid
+        if grid is None or not self._quick_action_buttons:
+            return
+        width = self._scroll.viewport().width()
+        columns = 4 if width >= self.WIDE_QUICK_ACTIONS_MIN_WIDTH else 2
+        if columns == self._quick_action_columns:
+            return
+        self._quick_action_columns = columns
+        for button in self._quick_action_buttons:
+            grid.removeWidget(button)
+        for index, button in enumerate(self._quick_action_buttons):
+            grid.addWidget(button, index // columns, index % columns)
+        for column in range(4):
+            grid.setColumnStretch(column, 1 if column < columns else 0)
 
     def _tool_row(self, tool_id: str, *, pin: bool = False) -> QWidget | None:
         tool = self.services.plugins.get(tool_id)
