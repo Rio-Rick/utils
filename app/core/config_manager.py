@@ -37,7 +37,6 @@ from app.core.config_schema import (
     Kind,
     Setting,
     delete_path,
-    get_path,
     set_path,
     validate_tree,
 )

@@ -14,7 +14,6 @@ from app.core.errors import Cancelled, DependencyMissing, ProcessError, ToolErro
 from app.engines.ffmpeg_engine import (
     FFmpegConfig,
     MediaInfo,
-    StreamInfo,
     friendly_error,
     keyframe_times,
     parse_ffmpeg_banner,

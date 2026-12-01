@@ -82,7 +82,11 @@ class InputMode(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class WorkItem:
-    """One unit of work: usually one input file."""
+    """One unit of work: usually one input file.
+
+    ``extra`` should hold plain JSON values (strings, numbers, lists, dicts): the history keeps it
+    to run the item again, and anything else comes back as text.
+    """
 
     source: Path | None = None
     base_dir: Path | None = None

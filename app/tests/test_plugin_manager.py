@@ -4,8 +4,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import pytest
-
 from app import paths
 from app.core.plugin_manager import PluginManager
 from app.core.services import Services
