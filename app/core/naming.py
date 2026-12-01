@@ -79,6 +79,41 @@ def _available(fields: Mapping[str, Any]) -> str:
     return "Available fields: " + ", ".join("{" + key + "}" for key in fields)
 
 
+_SAMPLE_FIELDS: dict[str, Any] = {
+    "name": "name", "ext": "ext", "index": 1, "date": "2000-01-01", "time": "000000", "datetime": "20000101-000000", "parent": "folder",
+}  # fmt: skip
+
+
+def check_template(template: str, extra: Mapping[str, Any] | None = None) -> None:
+    """Raise :class:`ToolError` when ``template`` cannot be rendered, so a bad template fails before any work starts.
+
+    ``extra`` maps the tool specific fields to a sample value each (an ``int`` allows ``{page:02d}``).
+    """
+    render_template(template, {**_SAMPLE_FIELDS, **(extra or {})})
+
+
+def template_fields(template: str) -> frozenset[str]:
+    """The ``{fields}`` a template uses (nothing for a template that cannot be parsed)."""
+    try:
+        return frozenset(name for _literal, name, _spec, _conversion in string.Formatter().parse(template) if name)
+    except ValueError:
+        return frozenset()
+
+
+def standard_fields(source: Path | None, extension: str = "", index: int = 1, now: datetime | None = None) -> dict[str, Any]:
+    """The template fields every tool offers (:data:`STANDARD_FIELDS`) for one source file."""
+    stamp = now or datetime.now()
+    return {
+        "name": source.stem if source is not None else "output",
+        "ext": extension,
+        "index": index,
+        "date": stamp.strftime("%Y-%m-%d"),
+        "time": stamp.strftime("%H%M%S"),
+        "datetime": stamp.strftime("%Y%m%d-%H%M%S"),
+        "parent": source.parent.name if source is not None else "",
+    }
+
+
 @dataclass(slots=True)
 class OutputTarget:
     """A planned output file. Use as a context manager so a failed item leaves no empty placeholder."""
@@ -98,7 +133,9 @@ class OutputTarget:
         """Remove the placeholder created by the reservation when nothing was written into it."""
         if self.reserved:
             with contextlib.suppress(OSError):
-                if self.path.stat().st_size == 0:
+                if self.path.is_dir():
+                    self.path.rmdir()  # only succeeds while the folder is empty
+                elif self.path.stat().st_size == 0:
                     self.path.unlink()
         self.reserved = False
 
@@ -165,16 +202,7 @@ class OutputPlanner:
         (``width``, ``format``, ``page`` ...) to the standard ones.
         """
         out_dir = self.output_dir(source, base_dir)
-        stamp = now or datetime.now()
-        values: dict[str, Any] = {
-            "name": source.stem if source is not None else "output",
-            "ext": extension,
-            "index": index,
-            "date": stamp.strftime("%Y-%m-%d"),
-            "time": stamp.strftime("%H%M%S"),
-            "datetime": stamp.strftime("%Y%m%d-%H%M%S"),
-            "parent": source.parent.name if source is not None else "",
-        }
+        values = standard_fields(source, extension, index, now)
         values.update(fields or {})
         stem = sanitize_filename(render_template(self.template, values))
         suffix = f".{extension.lstrip('.')}" if extension else ""
@@ -184,23 +212,48 @@ class OutputPlanner:
             raise ToolError(f"Cannot create the output folder {out_dir}: {exc.strerror or exc}", hint="Check permissions or choose another output folder.") from exc
         return self._claim(out_dir, stem, suffix, source)
 
-    def sibling_dir(self, source: Path | None, name: str, *, base_dir: Path | None = None) -> Path:
-        """A fresh folder ``<output dir>/<name>`` (e.g. for extracted frames), unique unless overwriting."""
+    def plan_dir(
+        self,
+        source: Path | None,
+        template: str,
+        fields: Mapping[str, Any] | None = None,
+        *,
+        base_dir: Path | None = None,
+        index: int = 1,
+        now: datetime | None = None,
+    ) -> OutputTarget:
+        """Pick and create an output *folder* ``<output dir>/<name>`` (extracted frames, unpacked archives ...).
+
+        ``template`` is the folder name with the same fields as file templates (``{name}_frames``).
+        ``rename`` makes a numbered folder when the name is taken, ``overwrite`` reuses the existing one
+        and ``skip`` returns ``skip=True`` without touching it. An empty folder is removed again when
+        the target is used as a context manager and an error occurs.
+        """
         out_dir = self.output_dir(source, base_dir)
-        stem = sanitize_filename(name)
-        out_dir.mkdir(parents=True, exist_ok=True)
-        candidate = out_dir / stem
-        if self.overwrite == "overwrite":
-            candidate.mkdir(exist_ok=True)
-            return candidate
-        counter = 0
-        while True:
-            try:
-                candidate.mkdir()
-                return candidate
-            except FileExistsError:
-                counter += 1
-                candidate = out_dir / f"{stem} ({counter})"
+        values = standard_fields(source, "", index, now)
+        values.update(fields or {})
+        stem = sanitize_filename(render_template(template, values))
+        try:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            candidate = out_dir / stem
+            if self.overwrite == "overwrite":
+                candidate.mkdir(exist_ok=True)
+                return OutputTarget(candidate)
+            counter = 0
+            while True:
+                try:
+                    candidate.mkdir()
+                except FileExistsError:
+                    if self.overwrite == "skip" and candidate.is_dir():
+                        return OutputTarget(candidate, skip=True)
+                    counter += 1
+                    candidate = out_dir / f"{stem} ({counter})"
+                else:
+                    return OutputTarget(candidate, reserved=True)
+        except FileExistsError as exc:  # overwrite policy and the name belongs to a file
+            raise ToolError(f"{stem} already exists and is not a folder", hint="Choose another output folder or remove that file.") from exc
+        except OSError as exc:
+            raise ToolError(f"Cannot create the output folder {out_dir / stem}: {exc.strerror or exc}", hint="Check permissions or choose another output folder.") from exc
 
     def _claim(self, out_dir: Path, stem: str, suffix: str, source: Path | None) -> OutputTarget:
         source_real = _real(source) if source is not None else None

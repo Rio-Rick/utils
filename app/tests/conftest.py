@@ -71,6 +71,75 @@ def services(user_dir: Path) -> Iterator[Services]:
 
 
 @pytest.fixture(scope="session")
+def media_tools():
+    """Real FFmpeg/FFprobe for the integration tests; the tests are skipped when none can be found."""
+    from app.tests.media import find_media_tools
+
+    tools = find_media_tools()
+    if tools is None:
+        pytest.skip("no ffmpeg available (set LMT_TEST_FFMPEG or `pip install static-ffmpeg`)")
+    return tools
+
+
+@pytest.fixture(scope="session")
+def sample_dir(media_tools, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Shared directory with generated clips (created once per test session)."""
+    return tmp_path_factory.mktemp("media")
+
+
+@pytest.fixture(scope="session")
+def sample_video(media_tools, sample_dir: Path) -> Path:
+    """10 s, 320x180, 25 fps H.264 + AAC. Second n is colour n of the palette; keyframes every 2 s."""
+    from app.tests.media import make_clip
+
+    return make_clip(media_tools, sample_dir / "sample.mp4")
+
+
+@pytest.fixture
+def ffmpeg_cfg(media_tools):
+    """An :class:`FFmpegConfig` for the test binaries."""
+    from app.engines.ffmpeg_engine import FFmpegConfig
+
+    return FFmpegConfig(ffmpeg=media_tools.ffmpeg, ffprobe=media_tools.ffprobe)
+
+
+@pytest.fixture(scope="session")
+def rotated_video(media_tools, sample_dir: Path, sample_video: Path) -> Path:
+    """The sample clip with a 90 degree display matrix (like a phone video): stored 320x180, shown 180x320."""
+    from app.tests.media import run_cli
+
+    out = sample_dir / "rotated.mp4"
+    run_cli(media_tools, ["-display_rotation", "90", "-i", str(sample_video), "-c", "copy", str(out)])
+    return out
+
+
+@pytest.fixture(scope="session")
+def anamorphic_video(media_tools, sample_dir: Path) -> Path:
+    """4 s, stored 320x180 with a 2:1 pixel aspect ratio (shown 640x180), no audio."""
+    from app.tests.media import make_clip
+
+    return make_clip(media_tools, sample_dir / "anamorphic.mp4", seconds=4, audio_seconds=None, video_filter="setsar=2")
+
+
+@pytest.fixture(scope="session")
+def audio_only_file(media_tools, sample_dir: Path) -> Path:
+    """A 2 s sine tone without any picture."""
+    from app.tests.media import run_cli
+
+    out = sample_dir / "tone.wav"
+    run_cli(media_tools, ["-f", "lavfi", "-i", "sine=frequency=440:duration=2", str(out)])
+    return out
+
+
+@pytest.fixture(scope="session")
+def corrupt_video(sample_dir: Path) -> Path:
+    """A file that has a video extension but is not a video."""
+    out = sample_dir / "corrupt.mp4"
+    out.write_bytes(bytes(range(256)) * 16)
+    return out
+
+
+@pytest.fixture(scope="session")
 def qapp() -> Iterator[object]:
     """One QApplication for the whole test session (offscreen platform)."""
     pytest.importorskip("PySide6")

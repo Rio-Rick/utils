@@ -186,6 +186,8 @@ class Setting:
                     raise ValueError(f"cannot parse arguments: {exc}") from exc
             return text
         if kind is Kind.CHOICE:
+            if isinstance(value, int) and not isinstance(value, bool):
+                value = str(value)  # YAML reads an unquoted 720 as a number
             if not isinstance(value, str):
                 raise ValueError("expected one of: " + ", ".join(self.choices))
             lowered = {c.lower(): c for c in self.choices}

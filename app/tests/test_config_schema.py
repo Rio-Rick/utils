@@ -45,6 +45,14 @@ class TestCoercion:
         with pytest.raises(ValueError):
             setting.coerce("zoom")
 
+    def test_choice_accepts_a_number_written_without_quotes(self) -> None:
+        setting = Setting("height", Kind.CHOICE, "original", "Height", choices=("original", "720", "1080"))
+        assert setting.coerce(720) == "720"  # YAML reads an unquoted 720 as an integer
+        with pytest.raises(ValueError):
+            setting.coerce(True)
+        with pytest.raises(ValueError):
+            setting.coerce(480)
+
     def test_choice_requires_choices(self) -> None:
         with pytest.raises(ValueError):
             Setting("mode", Kind.CHOICE, "a", "Mode")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 _UNITS = ("B", "KB", "MB", "GB", "TB", "PB")
 
@@ -46,6 +47,53 @@ def timecode(seconds: float, *, fraction: bool = False) -> str:
     secs, millis = divmod(rest, 1000)
     base = f"{hours:02d}:{minutes:02d}:{secs:02d}"
     return f"{base}.{millis:03d}" if fraction else base
+
+
+_NUMBER = re.compile(r"\d+(?:\.\d+)?|\.\d+")
+_UNITS_FORM = re.compile(r"(?:(?P<h>\d+)h)?(?:(?P<m>\d+)m)?(?:(?P<s>\d+(?:\.\d+)?|\.\d+)s)?")
+MAX_TIMECODE_SECONDS = 10 * 365 * 86400
+
+
+def parse_timecode(text: str) -> float:
+    """Parse ``"90"``, ``"90.5"``, ``"1:30"``, ``"01:02:03.25"`` or ``"1h2m3s"`` into seconds.
+
+    Raises :class:`ValueError` for anything else (negative numbers, ``"1:75"``, empty text).
+    """
+    raw = "".join(str(text).lower().split())
+    if not raw:
+        raise ValueError("empty time")
+    if ":" in raw:
+        parts = raw.split(":")
+        *head, last = parts
+        if len(parts) > 3 or any(not p.isdigit() for p in head) or not _NUMBER.fullmatch(last):
+            raise ValueError(f"invalid time {text!r}")
+        if float(last) >= 60 or (len(parts) == 3 and int(head[1]) >= 60):
+            raise ValueError(f"invalid time {text!r}: minutes and seconds must be below 60")
+        seconds = float(last)
+        for value, factor in zip(reversed(head), (60, 3600), strict=False):
+            seconds += int(value) * factor
+    elif _NUMBER.fullmatch(raw):
+        seconds = float(raw)
+    else:
+        match = _UNITS_FORM.fullmatch(raw)
+        if match is None or not any(match.groupdict().values()):
+            raise ValueError(f"invalid time {text!r}")
+        seconds = int(match["h"] or 0) * 3600 + int(match["m"] or 0) * 60 + float(match["s"] or 0)
+    if not math.isfinite(seconds) or seconds > MAX_TIMECODE_SECONDS:
+        raise ValueError(f"time {text!r} is out of range")
+    return seconds
+
+
+def human_bitrate(bits_per_second: float) -> str:
+    """``4_500_000`` -> ``"4.5 Mb/s"``, ``128_000`` -> ``"128 kb/s"`` (decimal units, like FFmpeg)."""
+    if not math.isfinite(bits_per_second) or bits_per_second <= 0:
+        return "-"
+    # The thresholds sit half a unit early so that rounding never yields "1000 kb/s".
+    if bits_per_second < 999.5:
+        return f"{bits_per_second:.0f} b/s"
+    if bits_per_second < 999_500:
+        return f"{bits_per_second / 1000:.0f} kb/s"
+    return f"{bits_per_second / 1_000_000:.1f} Mb/s"
 
 
 def reduction_text(before: float, after: float) -> str:

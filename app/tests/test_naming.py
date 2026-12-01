@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.core.errors import ToolError
-from app.core.naming import OutputPlanner, render_template, sanitize_filename
+from app.core.naming import OutputPlanner, check_template, render_template, sanitize_filename, template_fields
 
 
 def test_sanitize_removes_separators_and_dots():
@@ -169,14 +169,85 @@ def test_parallel_reservations_never_collide(tmp_path: Path):
     assert len(set(paths)) == 16
 
 
-def test_sibling_dir_is_unique(tmp_path: Path):
+def test_plan_dir_renames_by_default(tmp_path: Path):
     src = tmp_path / "movie.mp4"
     src.write_bytes(b"x")
     planner = OutputPlanner(location="same", overwrite="rename")
-    a = planner.sibling_dir(src, "movie_frames")
-    b = planner.sibling_dir(src, "movie_frames")
-    assert a != b and a.is_dir() and b.is_dir()
-    assert b.name == "movie_frames (1)"
+    a = planner.plan_dir(src, "movie_frames")
+    b = planner.plan_dir(src, "movie_frames")
+    assert a.path != b.path and a.path.is_dir() and b.path.is_dir()
+    assert b.path.name == "movie_frames (1)"
+    assert a.reserved and not a.skip
+
+
+def test_plan_dir_overwrite_reuses_and_skip_leaves_it_alone(tmp_path: Path):
+    src = tmp_path / "movie.mp4"
+    src.write_bytes(b"x")
+    existing = tmp_path / "movie_frames"
+    existing.mkdir()
+    (existing / "keep.txt").write_text("kept")
+
+    reused = OutputPlanner(location="same", overwrite="overwrite").plan_dir(src, "movie_frames")
+    assert reused.path == existing and not reused.skip and not reused.reserved
+
+    skipped = OutputPlanner(location="same", overwrite="skip").plan_dir(src, "movie_frames")
+    assert skipped.path == existing and skipped.skip
+    assert not (tmp_path / "movie_frames (1)").exists(), "nothing new was created"
+
+    fresh = OutputPlanner(location="same", overwrite="skip").plan_dir(src, "other_frames")
+    assert not fresh.skip and fresh.path.is_dir()
+
+
+def test_plan_dir_name_taken_by_a_file(tmp_path: Path):
+    src = tmp_path / "movie.mp4"
+    src.write_bytes(b"x")
+    (tmp_path / "movie_frames").write_text("a file")
+    with pytest.raises(ToolError, match="not a folder"):
+        OutputPlanner(location="same", overwrite="overwrite").plan_dir(src, "movie_frames")
+    renamed = OutputPlanner(location="same", overwrite="rename").plan_dir(src, "movie_frames")
+    assert renamed.path.name == "movie_frames (1)"
+
+
+def test_plan_dir_renders_the_folder_template(tmp_path: Path):
+    src = tmp_path / "movie.mp4"
+    src.write_bytes(b"x")
+    target = OutputPlanner(location="same").plan_dir(src, "{name}_{format}_{index:02d}", {"format": "jpg"}, index=3)
+    assert target.path == tmp_path / "movie_jpg_03"
+    with pytest.raises(ToolError, match="Unknown naming template field"):
+        OutputPlanner(location="same").plan_dir(src, "{name}_{nope}")
+
+
+def test_plan_dir_discards_an_empty_folder_on_error_but_keeps_content(tmp_path: Path):
+    src = tmp_path / "movie.mp4"
+    src.write_bytes(b"x")
+    planner = OutputPlanner(location="same", overwrite="rename")
+    with pytest.raises(RuntimeError), planner.plan_dir(src, "empty_frames") as target:
+        empty = target.path
+        raise RuntimeError("boom")
+    assert not empty.exists()
+
+    with pytest.raises(RuntimeError), planner.plan_dir(src, "full_frames") as target:
+        full = target.path
+        (full / "0001.jpg").write_bytes(b"x")
+        raise RuntimeError("boom")
+    assert (full / "0001.jpg").exists(), "rmdir only removes empty folders"
+
+
+def test_check_template_accepts_known_fields_and_rejects_the_rest():
+    check_template("{name}_{index:03d}_{date}")
+    check_template("{name}_p{page:02d}", {"page": 1})
+    with pytest.raises(ToolError, match="Unknown naming template field"):
+        check_template("{name}_{page}")
+    with pytest.raises(ToolError, match="not allowed"):
+        check_template("{name:03d}", {"page": 1})
+    with pytest.raises(ToolError):
+        check_template("{name.__class__}")
+
+
+def test_template_fields_lists_the_names_a_template_uses():
+    assert template_fields("{name}_{index:03d}_{name}") == {"name", "index"}
+    assert template_fields("plain text, {{literal}}") == frozenset()
+    assert template_fields("{broken") == frozenset()
 
 
 def test_unwritable_output_dir_is_a_tool_error(tmp_path: Path):
