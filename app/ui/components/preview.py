@@ -220,18 +220,22 @@ class PreviewPanel(QFrame):
         ))
         before_dims = f"{value.before.width} × {value.before.height} px"
         after_dims = f"{value.dimensions[0]} × {value.dimensions[1]} px"
-        line = QHBoxLayout()
-        line.addWidget(text_label(
+        before_label = text_label(
             f"{tr('Before')}: {human_size(value.before_size)} · {before_dims}",
             role="muted",
             wrap=True,
-        ))
-        line.addStretch(1)
-        line.addWidget(text_label(
+        )
+        before_label.setObjectName("before_size_label")
+        after_label = text_label(
             f"{tr('After')}: {human_size(value.after_size)} · {value.fmt.upper()} · {after_dims}",
             role="muted",
             wrap=True,
-        ))
+        )
+        after_label.setObjectName("after_size_label")
+        line = QHBoxLayout()
+        line.setSpacing(12)
+        line.addWidget(before_label, 1)
+        line.addWidget(after_label, 1)
         self._body_layout.addLayout(line)
         reduction = reduction_text(value.before_size, value.after_size)
         if reduction:

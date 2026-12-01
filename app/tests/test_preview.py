@@ -3,7 +3,7 @@ from __future__ import annotations
 from PIL import Image
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QSlider
+from PySide6.QtWidgets import QApplication, QLabel, QSlider
 
 from app.engines.image_engine import Preview
 from app.ui.components.preview import CompareView, PreviewPanel
@@ -51,4 +51,29 @@ def test_before_after_divider_and_slider_stay_in_sync(qapp: QApplication) -> Non
     assert before_pixel.red() > 200 and before_pixel.blue() < 50
     assert after_pixel.blue() > 200 and after_pixel.red() < 50
 
+    panel.close()
+
+
+def test_before_after_size_labels_get_readable_width(qapp: QApplication) -> None:
+    panel = PreviewPanel()
+    panel.resize(640, 480)
+    panel.show()
+    panel.show_preview(Preview(
+        before=Image.new("RGB", (512, 512), "red"),
+        after=Image.new("RGB", (512, 512), "blue"),
+        before_size=287600,
+        after_size=7000,
+        fmt="WEBP",
+        dimensions=(512, 512),
+        notes=(),
+    ))
+    qapp.processEvents()
+
+    labels = {
+        label.text().split(":", 1)[0]: label
+        for label in panel.findChildren(QLabel)
+        if label.text().startswith(("Before:", "After:"))
+    }
+    assert labels.keys() == {"Before", "After"}
+    assert all(label.width() >= panel._body.width() * 0.4 for label in labels.values())
     panel.close()
