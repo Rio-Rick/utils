@@ -8,17 +8,19 @@
 
 - **Image Converter:** batch conversion, resize, crop, rotate/flip, compression, metadata controls, naming/output options, and before/after preview. Formats depend on the Pillow build; common PNG, JPEG, WebP, GIF, BMP, TIFF and ICO formats are available, while AVIF/SVG support depends on optional backends.
 - **Video to Contact Sheet:** choose frames by count, time interval, frame interval, timestamps, keyframes or automatic spacing; configure the grid, labels, output format and individual-frame export.
+- **Video Converter:** MP4, MKV, AVI, MOV, WebM and GIF output; quality presets, codec selection, resize, FPS, bitrate, trim, rotation, audio-track selection/removal and FFmpeg automatic hardware decoding. Encoder availability depends on the installed FFmpeg build.
+- **Audio Converter:** MP3, WAV, FLAC, AAC, OGG, OPUS and M4A output; extract audio from video, trim, normalize loudness, select a track, and change sample rate, channels and bitrate.
 - **Responsive processing:** file/folder drop, background scans and previews, a bounded job queue, progress, pause/cancel, retry and processing history.
 - **Settings:** dark/light/system appearance, configurable sidebar and dashboard, keyboard shortcuts, tool defaults, configuration validation and import/export.
 - **Optional dependencies:** missing tools are reported with install guidance; the app does not install packages or run `sudo`.
 
-Video conversion, audio tools, the wider image/file/utility catalog, custom presets and distribution packaging remain future phases; they are not advertised as finished features.
+Audio merge/visualization, the wider image/file/utility catalog, user-managed presets and distribution packaging remain future work; they are not advertised as finished features.
 
 ### Requirements
 
 - Linux (Ubuntu, Linux Mint, Debian, Fedora, Arch Linux and derivatives).
 - Python 3.12 or newer.
-- FFmpeg and FFprobe for video metadata and frame extraction. OpenCV is an optional frame-reading fallback.
+- FFmpeg for media conversion and frame extraction; FFprobe is recommended for richer metadata and keyframe listings. OpenCV is an optional frame-reading fallback for contact sheets.
 - A graphical desktop session. PySide6 supplies the Qt GUI runtime; a distro may still require Qt platform libraries.
 
 Install the system packages using your distribution's package manager. Examples:
@@ -83,17 +85,19 @@ The GUI tests use Qt's offscreen platform. FFmpeg integration tests are skipped 
 
 - **Image Converter:** konversi batch, resize, crop, rotasi/flip, kompresi, pengaturan metadata, nama/lokasi output, dan pratinjau sebelum/sesudah. Format bergantung pada build Pillow; PNG, JPEG, WebP, GIF, BMP, TIFF, dan ICO umum tersedia, sedangkan AVIF/SVG bergantung pada backend opsional.
 - **Video ke Contact Sheet:** pilih frame berdasarkan jumlah, interval waktu/frame, timestamp, keyframe, atau jarak otomatis; atur grid, label, format output, dan ekspor frame satu per satu.
+- **Video Converter:** output MP4, MKV, AVI, MOV, WebM, dan GIF; preset kualitas, pilihan codec, resize, FPS, bitrate, trim, rotasi, pemilihan/penghapusan audio track, serta decoding hardware otomatis dari FFmpeg. Ketersediaan encoder bergantung pada build FFmpeg.
+- **Audio Converter:** output MP3, WAV, FLAC, AAC, OGG, OPUS, dan M4A; ekstrak audio dari video, trim, normalisasi loudness, pilih track, dan ubah sample rate, channel, serta bitrate.
 - **Pemrosesan responsif:** drag-and-drop file/folder, pemindaian dan pratinjau di background, antrean job terbatas, progress, pause/cancel, retry, dan riwayat.
 - **Settings:** tema dark/light/system, sidebar dan dashboard yang dapat diatur, shortcut, default tool, validasi konfigurasi, serta import/export.
 - **Dependency opsional:** dependency yang tidak tersedia dilaporkan dengan petunjuk instalasi; aplikasi tidak menginstal paket dan tidak menjalankan `sudo`.
 
-Video converter, audio tools, katalog image/file/utility yang lebih luas, preset khusus, dan packaging distribusi masih termasuk phase berikutnya—belum diklaim selesai.
+Merge/visualisasi audio, katalog image/file/utility yang lebih luas, preset buatan pengguna, dan packaging distribusi masih termasuk phase berikutnya—belum diklaim selesai.
 
 ### Persyaratan
 
 - Linux (Ubuntu, Linux Mint, Debian, Fedora, Arch Linux, dan turunannya).
 - Python 3.12 atau lebih baru.
-- FFmpeg dan FFprobe untuk metadata video dan ekstraksi frame. OpenCV dapat menjadi backend pembacaan frame opsional.
+- FFmpeg untuk konversi media dan ekstraksi frame; FFprobe disarankan untuk metadata lebih lengkap dan daftar keyframe. OpenCV dapat menjadi backend pembacaan frame contact sheet opsional.
 - Sesi desktop grafis. PySide6 menyediakan runtime GUI Qt; beberapa distro mungkin memerlukan library platform Qt.
 
 Pasang paket sistem menggunakan package manager distro. Contoh:

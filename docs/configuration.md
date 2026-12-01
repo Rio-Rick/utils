@@ -22,15 +22,19 @@ Import/export is available in Settings. Sensitive paths, process arguments and e
 | `config/defaults/advanced.yaml` | Advanced |
 | `config/defaults/shortcuts.yaml` | Keyboard shortcuts |
 | `config/defaults/plugins.yaml` | Tools & plugins |
+| `config/defaults/audio.yaml` | Audio tools |
 | `config/defaults/image.yaml` | Image tools |
 | `config/defaults/contact_sheet.yaml` | Contact sheet |
+| `config/defaults/video.yaml` | Video tools |
 
 ## Built-in tools
 
 | Tool | Settings file | Section |
 | --- | --- | --- |
+| `audio.converter` — Audio Converter | `audio.yaml` | `converter` |
 | `image.converter` — Image Converter | `image.yaml` | `converter` |
 | `video.contact_sheet` — Video to Contact Sheet | `contact_sheet.yaml` | `(root)` |
+| `video.converter` — Video Converter | `video.yaml` | `converter` |
 
 Tool settings are declared by each tool and appear in the same **Settings** page. A section of `(root)` means its keys are at the top level of that domain's YAML file.
 
@@ -163,6 +167,27 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | `user_plugins.directory` | User plugin directory | `""` | dir | Empty = <data dir>/plugins.; advanced; sensitive; omitted from exports by default |
 | `entry_points.enabled` | Load pip-installed plugins | `true` | true or false | Load tools registered by installed Python packages (entry-point group 'linux_media_toolkit.tools').; advanced; sensitive; omitted from exports by default |
 
+### `audio.yaml` — Audio tools
+
+| Key | Name | Default | Accepted values | Notes |
+| --- | --- | --- | --- | --- |
+| `converter.format` | Output format | `"mp3"` | one of: mp3, wav, flac, aac, ogg, opus, m4a | Audio is extracted from video inputs or converted from audio files. |
+| `converter.preset` | Quality preset | `"balanced"` | one of: high, balanced, small, custom | High, balanced and small select common lossy bitrates. Custom uses the controls below. |
+| `converter.bitrate_kbps` | Bitrate | `128` | int 32..512 kb/s | Used by MP3, AAC, Ogg, Opus and M4A.; shown when `converter.preset` in `custom`, `converter.format` in `mp3, aac, ogg, opus, m4a` |
+| `converter.sample_rate` | Sample rate | `"original"` | one of: original, 22050, 44100, 48000, 96000 | Original keeps the source rate. |
+| `converter.channels` | Channels | `"original"` | one of: original, mono, stereo | Convert to mono or stereo, or keep the source channel count. |
+| `converter.stream` | Audio stream | `0` | int 0..15 | Zero-based audio stream number in the source. 0 selects the first audio track.; advanced |
+| `converter.trim.start` | Start time | `0.0` | float 0..864000 s | Seconds from the beginning of the source. |
+| `converter.trim.end` | End time | `0.0` | float 0..864000 s | 0 uses the end of the source. |
+| `converter.normalize` | Normalize loudness | `false` | true or false | Apply FFmpeg loudness normalization (slower; requires decoding). |
+| `converter.metadata.preserve` | Preserve metadata | `true` | true or false | Copy tags when the output container supports them.; advanced |
+| `converter.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `converter.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `converter.output.location` in `subfolder` |
+| `converter.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `converter.output.location` in `custom` |
+| `converter.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `converter.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `converter.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+
 ### `image.yaml` — Image tools
 
 | Key | Name | Default | Accepted values | Notes |
@@ -262,3 +287,32 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | `output.naming_template` | Output naming template | `"{name}_sheet"` | str | Name of the sheet file without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus {page} {pages} {columns} {rows} {width} {height} {frames} {format}. With several sheets and no {page} in the template, _01, _02 ... is added. |
 | `output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
 | `output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+
+### `video.yaml` — Video tools
+
+| Key | Name | Default | Accepted values | Notes |
+| --- | --- | --- | --- | --- |
+| `converter.format` | Output format | `"mp4"` | one of: mp4, mkv, avi, mov, webm, gif | Container for the result. GIF creates an animation and has no audio. |
+| `converter.preset` | Quality preset | `"balanced"` | one of: original, high, balanced, small, custom | Original copies streams; the other presets re-encode. Custom exposes encoder controls. |
+| `converter.resolution` | Resolution | `"original"` | one of: original, 2160, 1440, 1080, 720, 480, 360, 240, custom | Height-based resize preserves aspect ratio. Original keeps the input dimensions. |
+| `converter.custom.width` | Maximum width | `1280` | int 0..16384 px | 0 = use the automatic width.; shown when `converter.resolution` in `custom` |
+| `converter.custom.height` | Maximum height | `720` | int 0..16384 px | 0 = use the automatic height.; shown when `converter.resolution` in `custom` |
+| `converter.fps` | Frame rate | `0.0` | float 0..240 fps | 0 keeps the source frame rate. |
+| `converter.rotate` | Rotate | `"0"` | one of: 0, 90, 180, 270 | Additional rotation applied clockwise to the displayed video. |
+| `converter.trim.start` | Start time | `0.0` | float 0..864000 s | Seconds from the beginning of the source. |
+| `converter.trim.end` | End time | `0.0` | float 0..864000 s | 0 uses the end of the source. |
+| `converter.video.codec` | Video codec | `"auto"` | one of: auto, copy, h264, hevc, av1, vp9, mpeg4 | Auto selects a codec suitable for the chosen container.; advanced |
+| `converter.video.crf` | Quality (CRF) | `23` | int 0..51 | Lower values preserve more detail; ignored when using a bitrate.; advanced; shown when `converter.preset` in `custom` |
+| `converter.video.bitrate_kbps` | Video bitrate | `0` | int 0..200000 kb/s | 0 uses the quality value (CRF).; advanced; shown when `converter.preset` in `custom` |
+| `converter.video.encoder_preset` | Encoder speed | `"medium"` | one of: ultrafast, fast, medium, slow | Slower presets can improve compression efficiency.; advanced; shown when `converter.preset` in `custom` |
+| `converter.audio.codec` | Audio codec | `"auto"` | one of: auto, copy, aac, mp3, opus, vorbis, flac, none | Auto selects AAC for MP4/MOV, Opus for WebM and MP3 for AVI.; shown when `converter.format` in `mp4, mkv, avi, mov, webm` |
+| `converter.audio.stream` | Audio stream | `-1` | int -1..15 | -1 keeps all audio streams; 0 selects the first, 1 the second, and so on.; advanced; shown when `converter.format` in `mp4, mkv, avi, mov, webm` |
+| `converter.audio.bitrate_kbps` | Audio bitrate | `128` | int 32..512 kb/s | Used for lossy audio codecs.; advanced; shown when `converter.format` in `mp4, mkv, avi, mov, webm`, `converter.preset` in `custom` |
+| `converter.hardware.decode` | Hardware decoding | `"none"` | one of: none, auto | Auto asks FFmpeg to use a supported hardware decoder; encoding remains controlled by Video codec.; advanced |
+| `converter.metadata.preserve` | Preserve metadata | `true` | true or false | Copy container metadata and chapters when the destination supports them.; advanced |
+| `converter.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `converter.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `converter.output.location` in `subfolder` |
+| `converter.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `converter.output.location` in `custom` |
+| `converter.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `converter.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `converter.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
