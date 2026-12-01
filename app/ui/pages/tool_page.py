@@ -109,9 +109,23 @@ class ToolPage(QWidget):
         self._splitter = split
         split.setChildrenCollapsible(False)
         left = QWidget()
-        left_layout = QVBoxLayout(left)
-        left_layout.setContentsMargins(0, 0, 6, 0)
+        left_outer = QVBoxLayout(left)
+        left_outer.setContentsMargins(0, 0, 6, 0)
+        left_outer.setSpacing(8)
+        left_scroll = QScrollArea()
+        self._left_scroll = left_scroll
+        left_scroll.setWidgetResizable(True)
+        left_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        left_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        left_content = QWidget()
+        self._left_content = left_content
+        left_content.setMinimumWidth(0)
+        left_layout = QVBoxLayout(left_content)
+        left_layout.setContentsMargins(0, 0, 0, 0)
         left_layout.setSpacing(12)
+        left_scroll.setWidget(left_content)
+        left_outer.addWidget(left_scroll, 1)
         input_panel = QWidget()
         input_layout = QVBoxLayout(input_panel)
         input_layout.setContentsMargins(0, 0, 0, 0)
@@ -139,10 +153,11 @@ class ToolPage(QWidget):
 
         self.files = FileTable()
         self.files.remove_requested.connect(self._remove_items)
+        self.files.notify.connect(lambda message, kind: self.notify(message, kind=kind))
         self.files.itemSelectionChanged.connect(self._selection_changed)
         self.files.cellDoubleClicked.connect(lambda *_: self._preview_timer.start())
         input_layout.addWidget(self.files, 1)
-        left_layout.addWidget(input_panel, 1)
+        left_layout.addWidget(input_panel)
         self._input_panel = input_panel
         if tool.input_mode is InputMode.NONE:
             self._input_panel.hide()
@@ -170,12 +185,8 @@ class ToolPage(QWidget):
         )
         self.options.values_changed.connect(self._options_changed)
         self._populate_presets(self._active_preset_id)
-        option_scroll = QScrollArea()
-        option_scroll.setWidgetResizable(True)
-        option_scroll.setWidget(self.options)
-        option_scroll.setMinimumHeight(190)
-        option_scroll.setMaximumHeight(360)
-        left_layout.addWidget(option_scroll)
+        left_layout.addWidget(self.options)
+        left_layout.addStretch(1)
 
         action_row = QHBoxLayout()
         self._scan_info = text_label(self._last_scan_message or tool.id, role="muted")
@@ -184,7 +195,7 @@ class ToolPage(QWidget):
         self._start = make_button(tr("Start processing"), variant="primary", icon=icons.icon("play", 16))
         self._start.clicked.connect(self.start_processing)
         action_row.addWidget(self._start)
-        left_layout.addLayout(action_row)
+        left_outer.addLayout(action_row)
 
         right = QWidget()
         right_layout = QVBoxLayout(right)
@@ -437,13 +448,14 @@ class ToolPage(QWidget):
         manager = self.services.presets
         if manager is not None:
             for preset in manager.list(self.tool.id):
-                label = preset.name + (f" ({tr('Built-in')})" if preset.builtin else "")
-                self._preset_combo.addItem(label, preset.id)
+                self._preset_combo.addItem(preset.name, preset.id)
         selected_index = self._preset_combo.findData(selected_id)
         self._preset_combo.setCurrentIndex(max(0, selected_index))
+        self._preset_combo.setToolTip(self._preset_combo.currentText())
         self._preset_combo.blockSignals(False)
 
     def _select_preset(self, _index: int) -> None:
+        self._preset_combo.setToolTip(self._preset_combo.currentText())
         manager = self.services.presets
         preset_id = str(self._preset_combo.currentData() or "")
         preset = manager.get(preset_id) if manager is not None and preset_id else None

@@ -150,6 +150,7 @@ class SettingsPage(QWidget):
             item = self._form_layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.hide()
                 widget.deleteLater()
         self._form = None
         if not domain:

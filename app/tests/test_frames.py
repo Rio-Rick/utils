@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
 
 from app.core.control import JobControl
 from app.core.errors import Cancelled, DependencyMissing, ToolError
-from app.engines.ffmpeg_engine import FFmpegConfig, probe
+from app.engines.ffmpeg_engine import FFmpegConfig, MediaInfo, StreamInfo, probe
 from app.engines.frames import (
     ExtractionSpec,
     FFmpegFrameSource,
@@ -239,6 +240,46 @@ def centre_color(image: Image.Image) -> str:
     return nearest_color(image.getpixel((image.width // 2, image.height // 2))[:3])
 
 
+def test_ffmpeg_frame_stdout_limit_uses_scaled_output_dimensions(tmp_path: Path) -> None:
+    captured = {}
+
+    class FakeConfig:
+        ffmpeg = "ffmpeg"
+        ffprobe = None
+        output_args: tuple[str, ...] = ()
+        timeout = None
+
+        @staticmethod
+        def require_ffmpeg() -> str:
+            return "ffmpeg"
+
+        @staticmethod
+        def command() -> list[str]:
+            return ["ffmpeg"]
+
+        @staticmethod
+        def decode_args() -> list[str]:
+            return []
+
+        @staticmethod
+        def run(_argv, **options):
+            captured.update(options)
+            return SimpleNamespace(stdout=b"P6\n2 2\n255\n" + bytes(12))
+
+    source = FFmpegFrameSource(
+        FakeConfig(),
+        tmp_path / "large.mp4",
+        MediaInfo(
+            tmp_path / "large.mp4",
+            streams=(StreamInfo(index=0, kind="video", width=10_000, height=5_000),),
+        ),
+    )
+    image = source.frame_at(0, size=(2, 2))
+    assert image is not None and image.size == (2, 2)
+    assert captured["stdout_limit"] == 4096 + 3 * 2 * 2
+    image.close()
+
+
 @pytest.fixture
 def source(ffmpeg_cfg: FFmpegConfig, sample_video: Path):
     src = FFmpegFrameSource(ffmpeg_cfg, sample_video, probe(sample_video, ffmpeg_cfg))
@@ -325,6 +366,13 @@ class TestFFmpegFrameSource:
         assert bad.last_error is not None
         assert "Settings" in bad.last_error.hint
         assert src.frame_at(1.5) is not None
+
+    def test_users_output_arguments_reach_ffmpeg(self, media_tools, sample_video: Path) -> None:
+        cfg = FFmpegConfig(ffmpeg=media_tools.ffmpeg, ffprobe=media_tools.ffprobe, output_args=("-no_such_option_xyz", "1"))
+        source = FFmpegFrameSource(cfg, sample_video, probe(sample_video, cfg))
+        assert source.frame_at(1.5) is None
+        assert source.last_error is not None
+        assert "Settings" in source.last_error.hint
 
     def test_awkward_file_name(self, ffmpeg_cfg: FFmpegConfig, sample_video: Path, tmp_path: Path) -> None:
         awkward = tmp_path / "-ss 5 [x] 'q' http:%3a.mp4"

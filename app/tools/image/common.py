@@ -92,7 +92,7 @@ def save_image(
                 rgba.close()
             output = canvas
         save_options: dict[str, Any] = {}
-        if format.upper() in {"JPEG", "JPG", "WEBP"}:
+        if format.upper() in {"JPEG", "JPG", "WEBP", "AVIF"}:
             save_options["quality"] = max(1, min(100, quality))
         if format.upper() == "PNG":
             save_options["compress_level"] = 6

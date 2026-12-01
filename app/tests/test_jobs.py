@@ -7,7 +7,15 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.errors import DependencyMissing, ToolError
-from app.core.jobs import ItemRecord, ItemState, Job, JobQueue, JobState, describe_error, input_size
+from app.core.jobs import (
+    ItemRecord,
+    ItemState,
+    Job,
+    JobQueue,
+    JobState,
+    describe_error,
+    input_size,
+)
 from app.tools.base import WorkItem
 
 TOOL = SimpleNamespace(name="Fake tool")  # a Job only needs the tool's display name
@@ -252,6 +260,15 @@ class TestQueueOrder:
         job.set_state(first, ItemState.FAILED)
         job.requeue(first)
         assert order(queue, "fifo") == [(job.id, 1), (job.id, 0)]
+
+    def test_requeued_item_reenters_size_based_order(self, tmp_path: Path) -> None:
+        job = make_job(JobQueue(), [1, 100, 50], tmp_path)
+        first = job.next_waiting("smallest_first")
+        job.set_state(first, ItemState.RUNNING)
+        job.set_state(first, ItemState.FAILED)
+        job.requeue(first)
+
+        assert job.next_waiting("smallest_first") is first
 
 
 class TestQueueBookkeeping:

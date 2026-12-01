@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -10,7 +11,7 @@ from app.core.control import JobControl
 from app.core.errors import ProcessError, ToolError
 from app.core.formatting import human_size
 from app.core.naming import OutputPlanner
-from app.engines.ffmpeg_engine import FFmpegConfig, probe
+from app.engines.ffmpeg_engine import FFmpegConfig, MediaInfo, StreamInfo, probe
 from app.engines.media_conversion import (
     convert_to_target,
     parse_seconds,
@@ -19,6 +20,8 @@ from app.engines.media_conversion import (
 from app.engines.process import path_arg
 from app.tools.audio.converter import AudioConverter
 from app.tools.base import RunContext, WorkItem
+from app.tools.video import converter as video_converter_module
+from app.tools.video import merger as video_merger_module
 from app.tools.video.converter import VideoConverter
 from app.tools.video.merger import VideoMerger
 
@@ -86,6 +89,60 @@ def test_video_merger_rejects_incompatible_codec_and_quality_settings(video_merg
         video_merger.validate_options({"format": "mp4", "video.codec": "vp9"})
     with pytest.raises(ToolError, match="between 0 and 51"):
         video_merger.validate_options({"preset": "custom", "video.codec": "auto", "video.crf": 55})
+
+
+def test_video_tools_map_the_selected_global_stream_index(services, tmp_path: Path, monkeypatch) -> None:
+    source = tmp_path / "with-cover.mp4"
+    source.write_bytes(b"source")
+    cover = StreamInfo(index=0, kind="video", codec="mjpeg", width=32, height=32, attached_pic=True)
+    video = StreamInfo(index=1, kind="video", codec="h264", width=320, height=180, fps=25, duration=2)
+    info = MediaInfo(source, duration=2, streams=(cover, video))
+    command_args: list[list[str]] = []
+
+    fake_config = SimpleNamespace(
+        command=lambda: ["ffmpeg"],
+        decode_args=lambda: [],
+        output_args=(),
+        threads=0,
+    )
+    config_factory = SimpleNamespace(from_services=lambda _services: fake_config)
+
+    def fake_convert(_config, target, make_command, **_kwargs):
+        command_args.append(make_command(target.path))
+        target.path.write_bytes(b"converted")
+        return target.path
+
+    monkeypatch.setattr(video_converter_module, "FFmpegConfig", config_factory)
+    monkeypatch.setattr(video_converter_module, "probe", lambda *_args, **_kwargs: info)
+    monkeypatch.setattr(video_converter_module, "convert_to_target", fake_convert)
+    converter = services.plugins.get("video.converter")
+    assert converter is not None
+    converter_options = converter.resolve_options(
+        services,
+        overrides={**_output_options(tmp_path / "converted"), "audio.codec": "none"},
+    )
+    converter.run_item(WorkItem(source), converter_options, RunContext(services))
+    assert "0:1?" in command_args[-1]
+
+    monkeypatch.setattr(video_merger_module, "FFmpegConfig", config_factory)
+    monkeypatch.setattr(video_merger_module, "probe", lambda *_args, **_kwargs: info)
+    monkeypatch.setattr(video_merger_module, "convert_to_target", fake_convert)
+    merger = services.plugins.get("video.merger")
+    assert merger is not None
+    merger_options = merger.resolve_options(
+        services,
+        overrides={
+            **_output_options(tmp_path / "merged"),
+            "audio.mode": "video_only",
+        },
+    )
+    merger.run_item(
+        WorkItem(source, extra={"index": 1, "sources": [str(source), str(source)]}),
+        merger_options,
+        RunContext(services),
+    )
+    graph = command_args[-1][command_args[-1].index("-filter_complex") + 1]
+    assert "[0:1]" in graph and "[1:1]" in graph
 
 
 def test_ffmpeg_output_is_published_atomically_and_partial_files_are_removed(tmp_path: Path) -> None:
@@ -157,6 +214,37 @@ def test_video_conversion_trims_resizes_and_removes_audio(
     assert progress and progress[-1] == 1
     assert result.meta["size"] == output.stat().st_size
     assert result.message.endswith(human_size(output.stat().st_size))
+
+
+@pytest.mark.ffmpeg
+def test_video_converter_rounds_odd_custom_dimensions_for_common_codecs(
+    video_tool: VideoConverter,
+    ff_services,
+    sample_video: Path,
+    tmp_path: Path,
+    media_tools,
+) -> None:
+    options = video_tool.resolve_options(
+        ff_services,
+        overrides={
+            **_output_options(tmp_path / "odd-dimensions"),
+            "preset": "custom",
+            "video.codec": "h264",
+            "format": "mp4",
+            "resolution": "custom",
+            "custom.width": 101,
+            "custom.height": 99,
+            "audio.codec": "none",
+        },
+    )
+    result = video_tool.run_item(WorkItem(sample_video), options, RunContext(ff_services))
+    output = result.primary_output
+    assert output is not None and output.is_file()
+    info = probe(output, FFmpegConfig(ffmpeg=media_tools.ffmpeg, ffprobe=media_tools.ffprobe))
+    assert info.video is not None
+    width, height = info.video.display_size
+    assert width <= 101 and height <= 99
+    assert width % 2 == height % 2 == 0
 
 
 @pytest.mark.ffmpeg

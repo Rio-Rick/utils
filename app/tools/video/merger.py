@@ -144,7 +144,7 @@ class VideoMerger(BatchTool):
             if info.video is None:
                 raise ToolError(f"{source.name} has no video stream")
             infos.append(info)
-            video_indices.append(stream_index(info.video_streams, 0, "video"))
+            video_indices.append(info.video.index)
             if options["audio.mode"] == "include":
                 if not info.audio_streams:
                     raise ToolError(
@@ -170,7 +170,7 @@ class VideoMerger(BatchTool):
         filters: list[str] = []
         for index, video_index in enumerate(video_indices):
             filters.append(
-                f"[{index}:v:{video_index}]scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                f"[{index}:{video_index}]scale={width}:{height}:force_original_aspect_ratio=decrease,"
                 f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps:g},"
                 f"format=yuv420p,setpts=PTS-STARTPTS[v{index}]"
             )

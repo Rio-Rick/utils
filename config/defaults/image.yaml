@@ -119,6 +119,7 @@ pdf_to_images:
     start: 1
     end: 0
   max_pages: 100
+  max_total_pixels: 60000000
   folder_template: '{name}_pages'
   page_template: '{name}_page_{page:03d}'
   background: '#ffffff'

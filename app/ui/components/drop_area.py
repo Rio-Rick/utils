@@ -4,11 +4,18 @@ from __future__ import annotations
 
 from PySide6.QtCore import QMimeData, Qt, Signal
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from app.ui import icons
-from app.ui.i18n import tr
 from app.ui.components.common import text_label
+from app.ui.i18n import tr
 
 
 class DropArea(QFrame):
@@ -22,13 +29,12 @@ class DropArea(QFrame):
         super().__init__(parent)
         self.setObjectName("DropArea")
         self.setAcceptDrops(True)
-        self.setMinimumHeight(132)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 17, 18, 17)
-        layout.setSpacing(8)
+        layout.setContentsMargins(16, 10, 16, 10)
+        layout.setSpacing(4)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         icon = QLabel()
-        icon.setPixmap(icons.icon("upload", 27).pixmap(27, 27))
+        icon.setPixmap(icons.icon("upload", 22).pixmap(22, 22))
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(icon)
         layout.addWidget(text_label(tr("Drop files or folders here"), role="heading"), alignment=Qt.AlignmentFlag.AlignCenter)

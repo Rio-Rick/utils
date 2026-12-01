@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import shutil
 import tempfile
@@ -216,6 +217,7 @@ class PdfPagesToImages(BatchTool):
         Setting("page.start", Kind.INT, 1, "First page", minimum=1, maximum=100_000, group="Pages"),
         Setting("page.end", Kind.INT, 0, "Last page", "0 renders through the final page.", minimum=0, maximum=100_000, group="Pages"),
         Setting("max_pages", Kind.INT, 100, "Maximum pages per PDF", minimum=1, maximum=1000, advanced=True, group="Safety"),
+        Setting("max_total_pixels", Kind.INT, 60_000_000, "Maximum rendered pixels", "Caps memory use across the selected pages.", minimum=1_000_000, maximum=200_000_000, advanced=True, group="Safety"),
         Setting("folder_template", Kind.STR, "{name}_pages", "Output folder name", "May use {name}, {index}, {pages} and {format}.", group="Output"),
         Setting("page_template", Kind.STR, "{name}_page_{page:03d}", "Page filename", "May use {name}, {page}, {pages}, {format} and {index}.", group="Output"),
         Setting("background", Kind.COLOR, "#ffffff", "JPEG background", group="Output", visible_if={"format": ("jpeg",)}),
@@ -246,6 +248,7 @@ class PdfPagesToImages(BatchTool):
         except (OSError, ValueError, RuntimeError) as exc:
             raise ToolError(f"Cannot open {source.name}: {exc}", hint="Check that the file is a valid, readable PDF.") from exc
         outputs: list[Path] = []
+        total_pixels = 0
         page = None
         bitmap = None
         folder_target = None
@@ -263,6 +266,8 @@ class PdfPagesToImages(BatchTool):
                     f"The selected range has {selected:,} pages",
                     hint=f"Render no more than {int(options['max_pages']):,} pages per job or raise the advanced limit.",
                 )
+            scale = int(options["dpi"]) / 72.0
+            max_total_pixels = int(options["max_total_pixels"])
             fmt = str(options["format"])
             format_info = image_engine.OUTPUT_FORMATS.get(fmt)
             if format_info is None or not image_engine.format_available(fmt):
@@ -293,7 +298,22 @@ class PdfPagesToImages(BatchTool):
                     for position, page_number in enumerate(range(start, end + 1), start=1):
                         ctx.control.check()
                         page = document[page_number - 1]
-                        bitmap = page.render(scale=int(options["dpi"]) / 72.0)
+                        try:
+                            points_width, points_height = page.get_size()
+                            pixel_width = math.ceil(float(points_width) * scale)
+                            pixel_height = math.ceil(float(points_height) * scale)
+                        except (TypeError, ValueError, OverflowError) as exc:
+                            raise ToolError(f"Cannot determine the size of PDF page {page_number}: {exc}") from exc
+                        if pixel_width < 1 or pixel_height < 1:
+                            raise ToolError(f"PDF page {page_number} has invalid dimensions")
+                        page_pixels = pixel_width * pixel_height
+                        if total_pixels + page_pixels > max_total_pixels:
+                            raise ToolError(
+                                f"Rendering these pages would exceed the {max_total_pixels:,}-pixel limit",
+                                hint="Lower the resolution, select fewer pages or raise the advanced pixel limit.",
+                            )
+                        total_pixels += page_pixels
+                        bitmap = page.render(scale=scale)
                         image = bitmap.to_pil()
                         try:
                             page_target = page_planner.plan(
@@ -341,5 +361,5 @@ class PdfPagesToImages(BatchTool):
         return ItemResult(
             outputs=outputs,
             message=f"{len(outputs)} page image(s) created in {folder_target.path.name}",
-            meta={"pages": len(outputs), "format": str(options["format"]), "dpi": int(options["dpi"])},
+            meta={"pages": len(outputs), "format": str(options["format"]), "dpi": int(options["dpi"]), "pixels": total_pixels},
         )

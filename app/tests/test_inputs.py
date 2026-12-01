@@ -68,6 +68,26 @@ def test_limit_marks_truncated_only_when_more_files_exist(tmp_path: Path):
     assert len(cut.files) == 3 and cut.truncated
 
 
+def test_limit_does_not_count_duplicate_inputs_as_truncated(tmp_path: Path):
+    source = touch(tmp_path / "source.png")
+    exact = collect_files([source, source], extensions={"png"}, limit=1)
+    assert len(exact.files) == 1 and not exact.truncated
+
+    folder_duplicate = collect_files([tmp_path, source], extensions={"png"}, limit=1)
+    assert len(folder_duplicate.files) == 1 and not folder_duplicate.truncated
+
+
+def test_limit_ignores_empty_paths_after_reaching_the_limit(tmp_path: Path):
+    first = touch(tmp_path / "first.png")
+    (tmp_path / "empty").mkdir()
+    exact = collect_files([first, tmp_path / "empty"], extensions={"png"}, limit=1)
+    assert len(exact.files) == 1 and not exact.truncated
+
+    second = touch(tmp_path / "second.png")
+    cut = collect_files([first, second], extensions={"png"}, limit=1)
+    assert len(cut.files) == 1 and cut.truncated
+
+
 def test_no_extension_filter_accepts_everything(tmp_path: Path):
     touch(tmp_path / "a.bin")
     touch(tmp_path / "noext")
@@ -77,10 +97,24 @@ def test_no_extension_filter_accepts_everything(tmp_path: Path):
 def test_symlinks_are_not_followed(tmp_path: Path):
     real = tmp_path / "real"
     touch(real / "a.png")
+    outside = touch(tmp_path / "outside.png")
+    (real / "outside.png").symlink_to(outside)
     (real / "loop").symlink_to(tmp_path, target_is_directory=True)
     (real / "dangling.png").symlink_to(tmp_path / "nowhere.png")
     result = collect_files([real], extensions={"png"})
     assert names(result) == ["a.png"]
+
+
+def test_explicit_symlink_folder_is_not_scanned(tmp_path: Path):
+    real = tmp_path / "real"
+    touch(real / "outside.png")
+    link = tmp_path / "linked"
+    link.symlink_to(real, target_is_directory=True)
+
+    result = collect_files([link], extensions={"png"})
+
+    assert result.files == []
+    assert result.skipped == [(link, "symbolic link folders are not scanned")]
 
 
 def test_cancel_stops_the_scan(tmp_path: Path):

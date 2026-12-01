@@ -246,6 +246,7 @@ class MainWindow(QMainWindow):
             widget = item.widget()
             child_layout = item.layout()
             if widget is not None:
+                widget.hide()
                 widget.deleteLater()
             if child_layout is not None:
                 MainWindow._clear_layout(child_layout)
@@ -480,6 +481,7 @@ class MainWindow(QMainWindow):
             page = self._pages.pop(route, None)
             if page is not None:
                 self.stack.removeWidget(page)
+                page.hide()
                 page.deleteLater()
                 if self._current_route == route:
                     self.navigate(route)

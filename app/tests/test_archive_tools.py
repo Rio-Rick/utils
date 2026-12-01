@@ -202,3 +202,32 @@ def test_standalone_gzip_extraction_and_missing_7zip_are_reported(services, tmp_
     unavailable.write_bytes(b"not a usable archive")
     with pytest.raises(ToolError, match="7-Zip is required"):
         _extractor(services, unavailable, tmp_path / "sevenzip-output")
+
+
+def test_archive_batch_items_use_separate_staging_directories(services, tmp_path: Path) -> None:
+    tool = services.plugins.get("file.archive_extract")
+    assert tool is not None
+    options = tool.resolve_options(
+        services,
+        overrides={
+            "output.location": "custom",
+            "output.directory": str(tmp_path / "output"),
+        },
+    )
+    context = RunContext(services)
+    archives = []
+    for name in ("first", "second"):
+        source = tmp_path / f"{name}.zip"
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr(f"{name}.txt", name)
+        archives.append(source)
+
+    try:
+        results = [tool.run_item(WorkItem(source), options, context) for source in archives]
+    finally:
+        context.cleanup()
+
+    assert [(result.primary_output / f"{name}.txt").read_text() for result, name in zip(results, ("first", "second"), strict=True)] == [
+        "first",
+        "second",
+    ]

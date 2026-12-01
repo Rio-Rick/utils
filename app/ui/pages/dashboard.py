@@ -136,6 +136,7 @@ class DashboardPage(QWidget):
             item = self._sections_layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.hide()
                 widget.deleteLater()
         self._sections.clear()
         sections = self.services.config.get("ui", "dashboard.sections", [])
@@ -202,10 +203,11 @@ class DashboardPage(QWidget):
         grid.setVerticalSpacing(8)
         for index, tool in enumerate(tools[:8]):
             button = QPushButton()
-            button.setProperty("variant", "ghost")
+            button.setProperty("variant", "tile")
             button.setIcon(icons.tool_icon(tool.icon, 18))
             button.setText(tool.name)
             button.setToolTip(tool.description)
+            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             button.clicked.connect(lambda _checked=False, tool_id=tool.id: self.open_route.emit(f"tool:{tool_id}"))
             self._quick_action_buttons.append(button)
         self._reflow_quick_actions()
@@ -330,10 +332,12 @@ class DashboardPage(QWidget):
     def _dependencies(self) -> QWidget:
         frame, layout = self._section(tr("System dependencies"))
         status_map = {status.id: status for status in (self.services.deps.cached(spec.id) for spec in self.services.deps.specs()) if status}
+        check_on_startup = bool(self.services.config.get("app", "startup.check_dependencies", True))
         for spec in self.services.deps.specs():
             status = status_map.get(spec.id)
             if status is None:
-                text, role = tr("Checking…"), "badge"
+                text = tr("Checking…") if check_on_startup else tr("Not checked")
+                role = "badge"
             elif status.available:
                 text, role = status.version or tr("Installed"), "badge-ok"
             else:
@@ -360,10 +364,8 @@ class DashboardPage(QWidget):
             return
         self._deps_checked = True
         if not bool(self.services.config.get("app", "startup.check_dependencies", True)):
-            self.refresh()
             return
         if self.services.deps.is_checked():
-            self.refresh()
             return
         self.tasks.submit(self.services.deps.check_all, lambda _result, error: self._dependency_result(error))
 

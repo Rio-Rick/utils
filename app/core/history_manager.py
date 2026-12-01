@@ -315,9 +315,15 @@ class HistoryManager:
                 count = self._conn.execute(sql, params).rowcount
                 self._conn.commit()
             except sqlite3.Error as exc:
+                self._rollback_locked()
                 self._fail(exc)
                 return 0
             return max(0, count)
+
+    def _rollback_locked(self) -> None:
+        if self._conn is not None:
+            with contextlib.suppress(sqlite3.Error):
+                self._conn.rollback()
 
     # ------------------------------------------------------------------ recording
     def record(self, job: Job, item: ItemRecord) -> int | None:
@@ -332,6 +338,7 @@ class HistoryManager:
                 cursor = self._conn.execute(_INSERT, values)
                 self._conn.commit()
             except sqlite3.Error as exc:
+                self._rollback_locked()
                 self._fail(exc)
                 return None
             entry_id = cursor.lastrowid
@@ -479,6 +486,8 @@ class HistoryManager:
 
     def recent_files(self, limit: int = 10) -> list[RecentFile]:
         """The newest output files that still exist."""
+        if limit <= 0:
+            return []
         found: list[RecentFile] = []
         seen: set[str] = set()
         rows = self._query(
@@ -543,5 +552,7 @@ class HistoryManager:
                 ).rowcount
             self._conn.commit()
         except sqlite3.Error as exc:
+            self._rollback_locked()
+            removed = 0
             self._fail(exc)
         return removed

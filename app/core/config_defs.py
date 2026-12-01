@@ -247,7 +247,7 @@ ADVANCED_SETTINGS: tuple[Setting, ...] = (
             "Override the defaults of a single tool, e.g. image.converter: {quality: 90}. "
             "Option names are listed in docs/configuration.md.",
             advanced=True, validator=validate_tool_overrides, group="Per-tool"),
-    Setting("limits.max_image_pixels", Kind.INT, 200_000_000, "Maximum image size",
+    Setting("limits.max_image_pixels", Kind.INT, 60_000_000, "Maximum image size",
             "Images with more pixels are refused (protects against decompression bombs and "
             "out-of-memory).", minimum=1_000_000, maximum=2_000_000_000, unit="pixels",
             advanced=True, group="Limits"),

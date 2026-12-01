@@ -15,5 +15,5 @@ ffmpeg:
 environment: {}
 tool_overrides: {}
 limits:
-  max_image_pixels: 200000000
+  max_image_pixels: 60000000
   process_timeout: 0

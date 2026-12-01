@@ -20,7 +20,15 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageCms, ImageColor, ImageOps, JpegImagePlugin, UnidentifiedImageError, features
+from PIL import (
+    Image,
+    ImageCms,
+    ImageColor,
+    ImageOps,
+    JpegImagePlugin,
+    UnidentifiedImageError,
+    features,
+)
 
 from app.core.control import JobControl
 from app.core.errors import Cancelled, ToolError
@@ -33,7 +41,7 @@ log = logging.getLogger(__name__)
 Image.MAX_IMAGE_PIXELS = None  # we enforce our own (configurable) limit after reading the header
 EXIF_GPS_IFD = 0x8825
 MIN_LOSSY_QUALITY = 5
-MAX_ANIMATION_PIXELS = 400_000_000
+MAX_ANIMATION_PIXELS = 100_000_000
 RESAMPLE = {
     "nearest": Image.Resampling.NEAREST,
     "bilinear": Image.Resampling.BILINEAR,
@@ -318,7 +326,15 @@ def _open_source(
             both = s.width and s.height
             width = (max(s.width, s.height) if s.resize_mode != "fit" and both else s.width) or None
             height = None if s.resize_mode != "fit" and both else (s.height or None)
-        image = render_svg(path, width=width, height=height, locate=locate, control=control, env=env)
+        image = render_svg(
+            path,
+            width=width,
+            height=height,
+            locate=locate,
+            control=control,
+            env=env,
+            max_pixels=s.max_pixels,
+        )
         _check_pixels(image.size, 1, s.max_pixels, path)
         return _Source(image, "SVG", image.size, 1)
     try:
@@ -529,6 +545,8 @@ def _prepare_mode(im: Image.Image, fmt: FormatInfo, s: ConvertSettings, backgrou
     high_depth = im.mode in {"I", "F"} or im.mode.startswith("I;16")
     if high_depth and (fmt.key not in {"png", "tiff"} or (im.mode == "F" and fmt.key == "png")):
         im = _to_8bit(im)
+    if fmt.key == "gif" and im.mode in {"P", "PA"} and _has_alpha(im):
+        im = im.convert("RGBA")
     if not fmt.alpha:
         im = _flatten(im, background)
         return im.convert("L") if im.mode == "1" and fmt.key == "jpeg" else im
@@ -676,7 +694,14 @@ def _quality_for(s: ConvertSettings, fmt: FormatInfo) -> int:
     return max(1, min(100, s.quality)) if fmt.lossy else 100
 
 
-def _save_params(prepared: Prepared, s: ConvertSettings, quality: int, *, with_metadata: bool = True) -> dict[str, Any]:
+def _save_params(
+    prepared: Prepared,
+    s: ConvertSettings,
+    quality: int,
+    *,
+    with_metadata: bool = True,
+    extra_frames: list[Image.Image] | None = None,
+) -> dict[str, Any]:
     fmt = prepared.fmt
     params: dict[str, Any] = {}
     if fmt.key == "jpeg":
@@ -702,10 +727,40 @@ def _save_params(prepared: Prepared, s: ConvertSettings, quality: int, *, with_m
     if with_metadata:
         params.update(prepared.meta)
     if prepared.frames > 1:
-        params.update(save_all=True, append_images=prepared.extra_frames, duration=prepared.durations, loop=prepared.loop)
+        params.update(
+            save_all=True,
+            append_images=prepared.extra_frames if extra_frames is None else extra_frames,
+            duration=prepared.durations,
+            loop=prepared.loop,
+        )
         if fmt.key == "gif":
             params["disposal"] = 2
     return params
+
+
+def _quantize_gif(image: Image.Image, colors: int) -> Image.Image:
+    """Make a bounded GIF palette while preserving binary transparency."""
+    has_alpha = _has_alpha(image)
+    rgba = image.convert("RGBA") if has_alpha else None
+    alpha = rgba.getchannel("A") if rgba is not None else None
+    transparent_mask = alpha.point(lambda value: 255 if value < 128 else 0) if alpha is not None else None
+    has_transparency = bool(transparent_mask is not None and transparent_mask.getbbox() is not None)
+    palette_colors = max(1, min(256, colors) - int(has_transparency))
+    rgb = (rgba if rgba is not None else image).convert("RGB")
+    quantized = rgb.quantize(
+        colors=palette_colors,
+        method=Image.Quantize.MEDIANCUT,
+        dither=Image.Dither.FLOYDSTEINBERG,
+    )
+    if transparent_mask is not None and has_transparency:
+        transparent_index = palette_colors
+        palette = list(quantized.getpalette() or ())
+        palette.extend([0] * (768 - len(palette)))
+        palette[transparent_index * 3 : transparent_index * 3 + 3] = [0, 0, 0]
+        quantized.putpalette(palette)
+        quantized.paste(transparent_index, mask=transparent_mask)
+        quantized.info["transparency"] = transparent_index
+    return quantized
 
 
 def _ico_ready(prepared: Prepared, s: ConvertSettings) -> Image.Image:
@@ -726,11 +781,14 @@ def encode(prepared: Prepared, s: ConvertSettings, target: Any, *, quality: int 
     """Write ``prepared`` to ``target`` (a path or a binary file object)."""
     fmt = prepared.fmt
     image = _ico_ready(prepared, s) if fmt.key == "ico" else prepared.image
-    if fmt.key == "gif" and s.gif_colors < 256 and image.mode != "P":
-        image = image.convert("P", palette=Image.Palette.ADAPTIVE, colors=max(2, s.gif_colors))
+    extra_frames = prepared.extra_frames
+    if fmt.key == "gif":
+        image = _quantize_gif(image, s.gif_colors)
+        extra_frames = [_quantize_gif(frame, s.gif_colors) for frame in prepared.extra_frames]
     q = quality if quality is not None else _quality_for(s, fmt)
+    params = _save_params(prepared, s, q, extra_frames=extra_frames)
     try:
-        image.save(target, format=fmt.pil, **_save_params(prepared, s, q))
+        image.save(target, format=fmt.pil, **params)
     except (OSError, ValueError, TypeError, KeyError, SyntaxError) as exc:
         if not prepared.meta:
             raise ToolError(f"Cannot encode as {fmt.label}: {exc}") from exc
@@ -738,7 +796,11 @@ def encode(prepared: Prepared, s: ConvertSettings, target: Any, *, quality: int 
             target.seek(0)
             target.truncate()
         try:
-            image.save(target, format=fmt.pil, **_save_params(prepared, s, q, with_metadata=False))
+            image.save(
+                target,
+                format=fmt.pil,
+                **_save_params(prepared, s, q, with_metadata=False, extra_frames=extra_frames),
+            )
         except (OSError, ValueError, TypeError, KeyError, SyntaxError) as retry_exc:
             raise ToolError(f"Cannot encode as {fmt.label}: {retry_exc}") from retry_exc
         prepared.notes.append("metadata could not be written")
@@ -872,7 +934,7 @@ def load_for_display(
     ensure_plugins()
     ctl = control or JobControl()
     if source.suffix[1:].lower() in SVG_EXTENSIONS:
-        return render_svg(source, width=max_side, locate=locate, control=ctl, env=env)
+        return render_svg(source, width=max_side, height=max_side, locate=locate, control=ctl, env=env, max_pixels=max_side * max_side)
     try:
         with Image.open(source) as image:
             if image.format == "JPEG":

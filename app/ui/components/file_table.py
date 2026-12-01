@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
+from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QMenu,
@@ -13,7 +14,6 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QWidget,
 )
-from PySide6.QtGui import QDesktopServices
 
 from app.core.formatting import human_size
 from app.tools.base import WorkItem
@@ -24,6 +24,7 @@ class FileTable(QTableWidget):
     """A table of planned work items; row selection is multi-select."""
 
     remove_requested = Signal(list)
+    notify = Signal(str, str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(0, 4, parent)
@@ -107,19 +108,25 @@ class FileTable(QTableWidget):
         if source is not None:
             menu.addSeparator()
             open_action = QAction(tr("Open file"), menu)
-            open_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(source))))
+            open_action.triggered.connect(lambda _checked=False, path=source: self._open_path(path))
             menu.addAction(open_action)
             folder_action = QAction(tr("Open containing folder"), menu)
-            folder_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(source.parent))))
+            folder_action.triggered.connect(lambda _checked=False, path=source.parent: self._open_path(path))
             menu.addAction(folder_action)
         menu.exec(self.viewport().mapToGlobal(point))
 
+    def _open_path(self, path: Path) -> None:
+        if not path.exists():
+            self.notify.emit(tr("The selected item is no longer available."), "warn")
+        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            self.notify.emit(tr("Could not open the selected item with the default application."), "warn")
+
     def open_selected(self) -> None:
         for work in self.selected_items():
-            if work.source is not None and work.source.exists():
-                QDesktopServices.openUrl(QUrl.fromLocalFile(str(work.source)))
+            if work.source is not None:
+                self._open_path(work.source)
 
     def reveal_selected(self) -> None:
         for work in self.selected_items():
-            if work.source is not None and work.source.parent.exists():
-                QDesktopServices.openUrl(QUrl.fromLocalFile(str(work.source.parent)))
+            if work.source is not None:
+                self._open_path(work.source.parent)

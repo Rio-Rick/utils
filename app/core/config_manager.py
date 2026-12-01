@@ -113,9 +113,13 @@ class ConfigManager:
             for setting in settings:
                 prefixed = setting.with_prefix(section)
                 existing = registry.get(prefixed.key)
-                if existing is not None and existing is not setting and existing != prefixed:
-                    if existing.kind != prefixed.kind or existing.default != prefixed.default:
-                        raise ConfigError(f"conflicting definitions of setting {domain}.{prefixed.key}")
+                if (
+                    existing is not None
+                    and existing is not setting
+                    and existing != prefixed
+                    and (existing.kind != prefixed.kind or existing.default != prefixed.default)
+                ):
+                    raise ConfigError(f"conflicting definitions of setting {domain}.{prefixed.key}")
                 registry[prefixed.key] = prefixed if existing is None else existing
             if domain in self._user_raw:  # already loaded: only re-validate against the new definitions
                 self._validate_domain(domain)
@@ -353,11 +357,25 @@ class ConfigManager:
                     errors.append(f"{domain}.{key}: {exc}")
             if errors:
                 raise ConfigError("; ".join(errors))
-            for key, value in coerced.items():
-                if self._apply(domain, key, value):
-                    changed.add(key)
-            if values and save:
-                self._save_domain_locked(domain)
+            raw_before = copy.deepcopy(self._user_raw.get(domain, {}))
+            user_before = copy.deepcopy(self._user.get(domain, {}))
+            broken_before = domain in self._broken
+            signature_before = self._signatures.get(domain)
+            try:
+                for key, value in coerced.items():
+                    if self._apply(domain, key, value):
+                        changed.add(key)
+                if values and save:
+                    self._save_domain_locked(domain)
+            except BaseException:
+                self._user_raw[domain] = raw_before
+                self._user[domain] = user_before
+                if broken_before:
+                    self._broken.add(domain)
+                else:
+                    self._broken.discard(domain)
+                self._signatures[domain] = signature_before
+                raise
         if changed:
             self._notify(domain, frozenset(changed))
         return changed

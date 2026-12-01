@@ -19,7 +19,14 @@ from app.core.history_manager import HistoryEntry, HistoryManager
 from app.core.job_manager import JobManager
 from app.core.jobs import ErrorInfo, ItemState
 from app.core.services import Services
-from app.tests.history_support import OtherTool, add, entry_of, make_job, make_record, touch
+from app.tests.history_support import (
+    OtherTool,
+    add,
+    entry_of,
+    make_job,
+    make_record,
+    touch,
+)
 from app.tools.base import BatchTool, WorkItem
 
 DAY = 86400.0
@@ -282,6 +289,7 @@ class TestRecentActivity:
         assert [recent.path for recent in files] == [old, new]
         assert files[0].tool_id == "test.other" and files[0].finished_at == 300.0
         assert [recent.path for recent in history.recent_files(limit=1)] == [old]
+        assert history.recent_files(limit=0) == []
 
 
 class TestRobustness:
@@ -345,6 +353,22 @@ class TestRobustness:
         assert history.search() == [] and history.count() == 0 and history.get(1) is None
         assert history.delete([1]) == 0 and history.clear() == 0 and history.prune() == 0
 
+    def test_failed_prune_rolls_back_earlier_deletions(self, history: HistoryManager, services: Services, tmp_path: Path) -> None:
+        now = time.time()
+        add(history, touch(tmp_path / "old.png"), finished_at=now - 10 * DAY)
+        add(history, touch(tmp_path / "fresh.png"), finished_at=now - 2)
+        add(history, touch(tmp_path / "new.png"), finished_at=now - 1)
+        services.config.set("app", "history.retention_days", 1, save=False)
+        services.config.set("app", "history.max_entries", 1, save=False)
+        assert history._conn is not None
+        history._conn.execute(
+            "CREATE TRIGGER fail_prune BEFORE DELETE ON entries "
+            "WHEN OLD.name = 'fresh.png' BEGIN SELECT RAISE(ABORT, 'blocked'); END"
+        )
+
+        assert history.prune() == 0
+        assert history.count() == 3
+
     def test_several_threads_can_use_the_history_at_once(self, history: HistoryManager, tmp_path: Path) -> None:
         source = touch(tmp_path / "a.png")
         errors: list[BaseException] = []
@@ -354,7 +378,7 @@ class TestRobustness:
                 for n in range(25):
                     record = make_record(source, index=n + 1, finished_at=1000.0 + number * 100 + n)
                     assert history.record(make_job([record], job_id=number), record) is not None
-            except BaseException as exc:
+            except Exception as exc:
                 errors.append(exc)
 
         def reader() -> None:
@@ -362,7 +386,7 @@ class TestRobustness:
                 for _ in range(25):
                     history.search("a.png", limit=10)
                     history.count()
-            except BaseException as exc:
+            except Exception as exc:
                 errors.append(exc)
 
         threads = [threading.Thread(target=writer, args=(n,)) for n in range(4)] + [threading.Thread(target=reader)]

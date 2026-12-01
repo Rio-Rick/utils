@@ -9,7 +9,14 @@ from PIL import Image
 from app.core.control import JobControl
 from app.core.errors import Cancelled, ToolError
 from app.engines import image_engine as eng
-from app.engines.image_engine import ConvertSettings, convert_image, prepare, probe_image, render_preview, target_size
+from app.engines.image_engine import (
+    ConvertSettings,
+    convert_image,
+    prepare,
+    probe_image,
+    render_preview,
+    target_size,
+)
 
 
 def make_rgba(path: Path, size=(40, 20), *, left=(255, 0, 0, 255), right=(0, 0, 255, 0)) -> Path:
@@ -216,6 +223,52 @@ def test_animated_gif_is_preserved_or_reduced(tmp_path):
     assert still.frames == 1
 
 
+def test_gif_palette_limit_applies_to_paletted_inputs_and_all_animation_frames(tmp_path):
+    gradient = Image.linear_gradient("L").convert("P")
+    still_source = tmp_path / "palette.gif"
+    gradient.save(still_source)
+    still = convert_image(
+        still_source,
+        out(tmp_path, "palette_small.gif"),
+        ConvertSettings(format="gif", gif_colors=4),
+    )
+    with Image.open(still.output) as image:
+        assert len(image.getcolors(256)) <= 4
+
+    frames = []
+    for offset in range(3):
+        frame = Image.new("RGB", (32, 32))
+        for x in range(32):
+            for y in range(32):
+                frame.putpixel((x, y), ((x * 8 + offset * 31) % 256, (y * 8 + offset * 53) % 256, (x * y * 7) % 256))
+        frames.append(frame)
+    animated_source = tmp_path / "many-colours.gif"
+    frames[0].save(animated_source, save_all=True, append_images=frames[1:], duration=80, loop=0)
+    animated = convert_image(
+        animated_source,
+        out(tmp_path, "few-colours.gif"),
+        ConvertSettings(format="gif", gif_colors=4),
+    )
+    with Image.open(animated.output) as image:
+        assert image.n_frames == 3
+        for frame_number in range(image.n_frames):
+            image.seek(frame_number)
+            assert len(image.convert("RGB").getcolors(256)) <= 4
+
+
+def test_gif_palette_limit_preserves_transparency(tmp_path):
+    source = make_rgba(tmp_path / "transparent.png", (40, 20))
+    result = convert_image(
+        source,
+        out(tmp_path, "transparent.gif"),
+        ConvertSettings(format="gif", gif_colors=2),
+    )
+    with Image.open(result.output) as image:
+        rgba = image.convert("RGBA")
+        assert rgba.getpixel((38, 10))[3] == 0
+        assert len(image.getcolors(256)) <= 2
+
+
 def test_palette_images_are_resampled_properly(tmp_path):
     src = tmp_path / "pal.gif"
     gradient = Image.linear_gradient("L").convert("RGB").convert("P", palette=Image.Palette.ADAPTIVE, colors=64)
@@ -311,6 +364,11 @@ def test_max_pixels_limit(tmp_path):
     with pytest.raises(ToolError) as info:
         convert_image(src, out(tmp_path, "a.jpg"), ConvertSettings(format="jpeg", max_pixels=1000))
     assert "too large" in str(info.value)
+
+
+def test_large_animations_are_refused_before_all_frames_are_kept_in_memory(tmp_path):
+    with pytest.raises(ToolError, match="very large animation"):
+        eng._check_pixels((1000, 1000), 101, 200_000_000, tmp_path / "large.gif")
 
 
 def test_corrupt_and_missing_files_raise_tool_errors(tmp_path):
@@ -417,6 +475,27 @@ def test_svg_without_any_renderer_gives_actionable_error(tmp_path, monkeypatch):
     with pytest.raises(ToolError) as info:
         convert_image(svg, out(tmp_path, "s.png"), ConvertSettings(format="png"))
     assert "SVG" in str(info.value) and info.value.hint
+
+
+def test_svg_pixel_limit_is_checked_before_a_rasterizer_runs(tmp_path, monkeypatch):
+    from app.engines import svg as svg_mod
+
+    source = tmp_path / "large.svg"
+    source.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1000"/>',
+        encoding="utf-8",
+    )
+    called = []
+
+    def unexpected(*_args, **_kwargs):
+        called.append(True)
+        raise RuntimeError("rasterizer should not be called")
+
+    for backend in ("_cairosvg", "_rsvg", "_magick", "_qt"):
+        monkeypatch.setattr(svg_mod, backend, unexpected)
+    with pytest.raises(ToolError, match="configured image limit"):
+        svg_mod.render_svg(source, max_pixels=10_000)
+    assert not called
 
 
 def test_render_bytes_decodes_back(tmp_path):

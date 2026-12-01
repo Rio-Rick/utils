@@ -387,6 +387,43 @@ def test_cancelling_removes_everything_that_was_written(tool, ff_services, movie
 
 
 @ffmpeg
+def test_cancelling_overwrite_restores_every_previous_output(tool, ff_services, movie):
+    settings = {
+        "extract.mode": "timestamps",
+        "extract.timestamps": "0.5 1.5 2.5 3.5 4.5 5.5 6.5 7.5",
+        "grid.columns": 2,
+        "grid.rows": 2,
+        "thumb.width": 64,
+        "frames.save": True,
+        "output.overwrite": "overwrite",
+    }
+    output_root = movie.parent / "contact_sheets"
+    run(tool, ff_services, movie, **PLAIN, **settings)
+    before = {
+        path.relative_to(output_root): path.read_bytes()
+        for path in output_root.rglob("*")
+        if path.is_file()
+    }
+    control = JobControl()
+
+    def cancel_late(_fraction: float, message: str) -> None:
+        if message == "Frame 6 of 8":
+            control.cancel()
+
+    ctx = RunContext(ff_services, control=control, on_progress=cancel_late)
+    with pytest.raises(Cancelled):
+        run(tool, ff_services, movie, ctx=ctx, **PLAIN, **settings)
+
+    after = {
+        path.relative_to(output_root): path.read_bytes()
+        for path in output_root.rglob("*")
+        if path.is_file()
+    }
+    assert after == before
+    assert not list(output_root.rglob(".lmt-backup-*"))
+
+
+@ffmpeg
 def test_progress_counts_frames_and_ends_at_one(tool, ff_services, movie):
     seen: list[tuple[float, str]] = []
     lines: list[str] = []

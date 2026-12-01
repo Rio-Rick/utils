@@ -21,7 +21,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 from app.core.errors import ToolError
 
@@ -122,7 +122,7 @@ class OutputTarget:
     skip: bool = False
     reserved: bool = False
 
-    def __enter__(self) -> OutputTarget:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -237,8 +237,15 @@ class OutputPlanner:
             out_dir.mkdir(parents=True, exist_ok=True)
             candidate = out_dir / stem
             if self.overwrite == "overwrite":
-                candidate.mkdir(exist_ok=True)
-                return OutputTarget(candidate)
+                try:
+                    candidate.mkdir()
+                except FileExistsError:
+                    if candidate.is_symlink():
+                        raise ToolError(f"{candidate.name} is a symbolic link", hint="Choose another output folder.")
+                    if not candidate.is_dir():
+                        raise ToolError(f"{candidate.name} already exists and is not a folder")
+                    return OutputTarget(candidate)
+                return OutputTarget(candidate, reserved=True)
             counter = 0
             while True:
                 try:

@@ -157,6 +157,7 @@ QFrame[banner="info"] { background: ${accent_soft}; border: 1px solid ${accent_e
 QFrame#Sidebar { background: $sidebar; border: none; border-right: 1px solid $border; }
 QFrame[separator="true"] { background: $border; border: none; max-height: 1px; min-height: 1px; }
 QFrame#DropArea { background: transparent; border: 1.5px dashed $border_strong; border-radius: ${radius_lg}px; }
+QFrame#DropArea:hover { border-color: $accent_edge; }
 QFrame#DropArea[dragging="true"] { background: ${accent_soft}; border-color: $accent; }
 QFrame#Toast { background: $surface; border: 1px solid $border_strong; border-radius: ${radius}px; }
 QFrame#Palette { background: $surface; border: 1px solid $border_strong; border-radius: ${radius_lg}px; }
@@ -170,6 +171,9 @@ QPushButton[variant="primary"] { background: $accent; color: $accent_text; borde
 QPushButton[variant="primary"]:hover { background: $accent_hover; border-color: $accent_hover; }
 QPushButton[variant="primary"]:pressed { background: $accent_pressed; }
 QPushButton[variant="primary"]:disabled { background: ${accent_soft}; color: $faint; border-color: transparent; }
+QPushButton[variant="tile"] { background: $raised; border-color: $border; border-radius: ${radius_lg}px; padding: 0 ${pad}px; min-height: ${tile_h}px; font-weight: 500; text-align: left; }
+QPushButton[variant="tile"]:hover { background: $hover; border-color: $accent_edge; }
+QPushButton[variant="tile"]:pressed { background: ${accent_soft}; border-color: $accent; }
 QPushButton[variant="ghost"] { background: transparent; border-color: transparent; }
 QPushButton[variant="ghost"]:hover { background: $raised; border-color: transparent; }
 QPushButton[variant="danger"] { color: $danger; }
@@ -282,6 +286,7 @@ def _stylesheet(p: Palette, m: Metrics, base_pt: float, assets: dict[str, str]) 
         "pad": m.pad,
         "pad_s": max(6, m.pad - 3),
         "control": m.control,
+        "tile_h": m.control + 12,
         "field": m.control - 2,
         "nav_h": m.control + 2,
         "title_pt": round(base_pt + 7, 1),

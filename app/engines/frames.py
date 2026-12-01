@@ -24,7 +24,13 @@ from PIL import Image
 from app.core.control import JobControl
 from app.core.errors import DependencyMissing, ProcessError, ToolError
 from app.core.formatting import parse_timecode, timecode
-from app.engines.ffmpeg_engine import FFmpegConfig, MediaInfo, StreamInfo, friendly_error, missing_ffmpeg
+from app.engines.ffmpeg_engine import (
+    FFmpegConfig,
+    MediaInfo,
+    StreamInfo,
+    friendly_error,
+    missing_ffmpeg,
+)
 from app.engines.process import path_arg
 
 log = logging.getLogger(__name__)
@@ -315,6 +321,7 @@ class FFmpegFrameSource:
         argv += ["-ss", f"{max(0.0, seconds):.3f}", "-i", path_arg(self.path), "-map", f"0:{self._stream.index}", "-frames:v", "1"]
         if self._needs_scaling(size):
             argv += ["-vf", f"scale={size[0]}:{size[1]}:flags=lanczos,setsar=1"]
+        argv.extend(self.cfg.output_args)
         return [*argv, "-f", "image2pipe", "-c:v", "ppm", "pipe:1"]
 
     @staticmethod
@@ -340,8 +347,7 @@ class FFmpegFrameSource:
 
     def frame_at(self, seconds: float, size: tuple[int, int] | None = None) -> Image.Image | None:
         target = (max(1, size[0]), max(1, size[1])) if size else self.display_size
-        stored = self._stream.width * self._stream.height
-        limit = 4096 + 6 * max(stored, target[0] * target[1])  # a PPM is 3 bytes per pixel; allow twice that
+        limit = 4096 + 3 * target[0] * target[1]  # PPM stores three bytes per pixel
         for attempt in self._attempts(seconds):
             try:
                 result = self.cfg.run(

@@ -186,7 +186,8 @@ def grid_shape(style: SheetStyle, total: int) -> tuple[int, int, int, int]:
     """``(columns, rows per page, frames per page, pages)`` for ``total`` frames."""
     columns, rows = style.columns, style.rows
     if columns <= 0:
-        columns = math.ceil(total / rows) if rows > 0 else math.ceil(math.sqrt(total))
+        columns = math.ceil(math.sqrt(total))
+    columns = min(columns, MAX_GRID)
     columns = max(1, min(columns, total))  # more columns than frames would only add empty space
     needed = math.ceil(total / columns)
     rows = needed if rows <= 0 else min(rows, needed)

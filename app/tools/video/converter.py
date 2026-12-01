@@ -182,7 +182,9 @@ def _filters(options: Mapping[str, Any]) -> list[str]:
     if resolution == "custom":
         width, height = int(options["custom.width"]), int(options["custom.height"])
         if width and height:
-            filters.append(f"scale={width}:{height}:force_original_aspect_ratio=decrease")
+            filters.append(
+                f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2"
+            )
         elif width:
             filters.append(f"scale={width}:-2")
         elif height:
@@ -255,9 +257,9 @@ class VideoConverter(BatchTool):
         source = item.source
         config = FFmpegConfig.from_services(ctx.services)
         info = probe(source, config, control=ctx.control)
-        if info.video is None:
+        video_stream = info.video
+        if video_stream is None:
             raise ToolError(f"{source.name} has no video stream")
-        video_index = stream_index(info.video_streams, 0, "video")
         audio_codec = _audio_codec(options)
         audio_index = int(options["audio.stream"])
         if audio_codec != "none" and audio_index >= 0:
@@ -269,7 +271,7 @@ class VideoConverter(BatchTool):
             fallback_directory=str(ctx.services.config.get("app", "directories.output", "") or ""),
         )
         codec = _video_codec(options)
-        fields = {"format": extension, "codec": codec, "width": info.video.display_size[0], "height": info.video.display_size[1]}
+        fields = {"format": extension, "codec": codec, "width": video_stream.display_size[0], "height": video_stream.display_size[1]}
 
         with planner.plan(source, extension, fields, base_dir=item.base_dir, index=int(item.extra.get("index", 1))) as target:
             if target.skip:
@@ -297,7 +299,7 @@ class VideoConverter(BatchTool):
                         filters.insert(0, "fps=12")
                     chain = ",".join(filters) or "null"
                     filter_graph = (
-                        f"[0:{info.video_streams[video_index].index}]{chain},split[a][b];"
+                        f"[0:{video_stream.index}]{chain},split[a][b];"
                         f"[a]palettegen=max_colors={int(options['gif.colors'])}[p];"
                         f"[b][p]paletteuse=dither={options['gif.dither']}[vout]"
                     )
@@ -307,7 +309,7 @@ class VideoConverter(BatchTool):
                         "-map", "[vout]", "-an", "-loop", "0",
                     ))
                 else:
-                    argv.extend(("-map", f"0:v:{video_index}?"))
+                    argv.extend(("-map", f"0:{video_stream.index}?"))
                     if audio_codec != "none" and audio_index < 0:
                         argv.extend(("-map", "0:a?"))
                     elif audio_codec != "none":
@@ -376,7 +378,7 @@ class VideoConverter(BatchTool):
                 log=ctx.log,
             )
         size = output.stat().st_size
-        message = f"{info.video.codec_label} · {human_size(size)}"
+        message = f"{video_stream.codec_label} · {human_size(size)}"
         ctx.log(f"{source.name}: wrote {output.name} ({message})")
         return ItemResult(
             outputs=[output],
@@ -384,7 +386,7 @@ class VideoConverter(BatchTool):
             meta={
                 "format": extension,
                 "duration": duration,
-                "input_codec": info.video.codec,
+                "input_codec": video_stream.codec,
                 "output_codec": codec,
                 "size": size,
             },

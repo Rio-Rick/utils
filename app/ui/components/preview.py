@@ -128,6 +128,7 @@ class PreviewPanel(QFrame):
             item = self._body_layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.hide()
                 widget.deleteLater()
 
     def show_empty(self, message: str) -> None:

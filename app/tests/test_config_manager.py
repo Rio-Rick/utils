@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from app.core import config_manager as config_module
 from app.core.config_manager import BUNDLE_FORMAT, ConfigManager
 from app.core.config_schema import ConfigError, Kind, Setting
 
@@ -109,6 +110,24 @@ class TestWriting:
         unsubscribe()
         cfg.set("demo", "quality", 11)
         assert len(events) == 1
+
+    def test_failed_save_rolls_back_all_in_memory_changes(
+        self, user_dir: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        cfg = make(user_dir)
+        cfg.set_many("demo", {"quality": 40, "resize.mode": "fill"})
+        original = (user_dir / "demo.yaml").read_text()
+
+        def fail_write(*_args, **_kwargs) -> None:
+            raise OSError("disk is read-only")
+
+        monkeypatch.setattr(config_module, "atomic_write_text", fail_write)
+        with pytest.raises(ConfigError, match="cannot save"):
+            cfg.set_many("demo", {"quality": 70, "resize.mode": "fit"})
+
+        assert cfg.get("demo", "quality") == 40
+        assert cfg.get("demo", "resize.mode") == "fill"
+        assert (user_dir / "demo.yaml").read_text() == original
 
     def test_listener_errors_do_not_break_changes(self, user_dir: Path) -> None:
         cfg = make(user_dir)

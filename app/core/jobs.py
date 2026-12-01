@@ -298,6 +298,8 @@ class Job:
         record.result = None
         record.message = ""
         (self.pending.appendleft if front else self.pending.append)(record.index)
+        if self._sorted_for != "fifo":
+            self._sorted_for = ""
 
     def cancel_waiting(self, message: str) -> list[ItemRecord]:
         """Mark every waiting item cancelled and return them."""

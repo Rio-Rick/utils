@@ -9,6 +9,9 @@ length of the video.
 from __future__ import annotations
 
 import contextlib
+import os
+import shutil
+import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -40,7 +43,13 @@ from app.engines.contact_sheet import (
     clock_decimals,
     format_clock,
 )
-from app.engines.ffmpeg_engine import VIDEO_EXTENSIONS, FFmpegConfig, MediaInfo, keyframe_times, probe
+from app.engines.ffmpeg_engine import (
+    VIDEO_EXTENSIONS,
+    FFmpegConfig,
+    MediaInfo,
+    keyframe_times,
+    probe,
+)
 from app.engines.frames import (
     EXTRACT_MODES,
     ExtractionSpec,
@@ -54,8 +63,22 @@ from app.engines.frames import (
     thin,
     validate_spec,
 )
-from app.engines.image_engine import OUTPUT_FORMATS, ConvertSettings, FormatInfo, Prepared, write_prepared
-from app.tools.base import BatchTool, Category, ItemResult, RunContext, WorkItem, output_settings, register_tool
+from app.engines.image_engine import (
+    OUTPUT_FORMATS,
+    ConvertSettings,
+    FormatInfo,
+    Prepared,
+    write_prepared,
+)
+from app.tools.base import (
+    BatchTool,
+    Category,
+    ItemResult,
+    RunContext,
+    WorkItem,
+    output_settings,
+    register_tool,
+)
 
 if TYPE_CHECKING:
     from app.core.services import Services
@@ -433,7 +456,14 @@ class ContactSheet(BatchTool):
         reader = open_frame_source(source, cfg, info, control=control, fast_seek=bool(options["extract.fast_seek"]))
         shown: list[tuple[float, Image.Image]] = []
         try:
-            size = preview_size(_display_size(reader, info))
+            display = _display_size(reader, info)
+            max_pixels = int(services.config.get("advanced", "limits.max_image_pixels", 0) or 0)
+            if reader.backend == "opencv" and max_pixels and display[0] * display[1] > max_pixels:
+                raise ToolError(
+                    f"{source.name} is too large for the OpenCV frame reader",
+                    hint="Install FFmpeg or raise 'advanced.limits.max_image_pixels' in Settings.",
+                )
+            size = preview_size(display)
             for seconds in thin(plan.times, PREVIEW_FRAMES):
                 control.check()
                 image = reader.frame_at(seconds, size)
@@ -490,6 +520,9 @@ class _SheetRun:
         self.frame_size = (0, 0)
         self.file_decimals = 0
         self.written: list[Path] = []
+        self._backup_dirs: dict[Path, Path] = {}
+        self._backups: dict[Path, Path] = {}
+        self._managed_outputs: set[Path] = set()
         self.sheets: list[_SheetFile] = []
         self.frame_bytes = 0
         self.frames_saved = 0
@@ -498,16 +531,94 @@ class _SheetRun:
     def run(self) -> ItemResult:
         try:
             return self._execute()
-        except BaseException:  # a failed or cancelled video leaves no half-finished set behind
-            self._rollback()
+        except BaseException as exc:  # a failed or cancelled video leaves no half-finished set behind
+            errors = self._rollback()
+            if errors:
+                detail = "\n".join((f"Original error: {exc}", *errors))
+                raise ToolError(
+                    "Processing failed and output rollback was incomplete",
+                    detail=detail,
+                    hint="Inspect the output folder; saved originals are kept in hidden .lmt-backup-* folders.",
+                ) from exc
             raise
 
-    def _rollback(self) -> None:
+    def _backup_existing(self, path: Path) -> None:
+        """Keep an existing result until this multi-file job has completed successfully."""
+        absolute = Path(os.path.abspath(path))
+        if absolute in self._managed_outputs:
+            return
+        self._managed_outputs.add(absolute)
+        if self.planner.overwrite != "overwrite" or not (absolute.exists() or absolute.is_symlink()):
+            return
+
+        backup_dir = self._backup_dirs.get(absolute.parent)
+        if backup_dir is None:
+            try:
+                backup_dir = Path(tempfile.mkdtemp(prefix=".lmt-backup-", dir=absolute.parent))
+            except OSError as exc:
+                raise ToolError(
+                    f"Could not protect the existing output {absolute.name}: {exc.strerror or exc}",
+                    hint="Check that the output folder is writable and has enough free space.",
+                ) from exc
+            self._backup_dirs[absolute.parent] = backup_dir
+
+        backup = backup_dir / absolute.name
+        try:
+            os.link(absolute, backup, follow_symlinks=False)
+        except OSError:
+            try:
+                shutil.copy2(absolute, backup, follow_symlinks=False)
+            except OSError as exc:
+                with contextlib.suppress(OSError):
+                    backup.unlink()
+                raise ToolError(
+                    f"Could not protect the existing output {absolute.name}: {exc.strerror or exc}",
+                    hint="Check that the output folder is writable and has enough free space.",
+                ) from exc
+        self._backups[absolute] = backup
+
+    def _rollback(self) -> list[str]:
+        errors: list[str] = []
         for path in self.written:
-            with contextlib.suppress(OSError):
+            absolute = Path(os.path.abspath(path))
+            if absolute in self._backups:
+                continue
+            try:
                 path.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                errors.append(f"Could not remove new output {path.name}: {exc.strerror or exc}")
+        for original, backup in reversed(tuple(self._backups.items())):
+            try:
+                os.replace(backup, original)
+            except OSError as exc:
+                errors.append(f"Could not restore existing output {original.name}: {exc.strerror or exc}")
         if self.frames_target is not None:
             self.frames_target.discard()  # removes the folder only while it is empty
+        for directory in self._backup_dirs.values():
+            try:
+                directory.rmdir()
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                errors.append(f"Could not remove temporary backup folder {directory.name}: {exc.strerror or exc}")
+        return errors
+
+    def _commit_backups(self) -> list[str]:
+        """Remove saved originals after every output has been written successfully."""
+        warnings: list[str] = []
+        for directory in self._backup_dirs.values():
+            try:
+                shutil.rmtree(directory)
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                warnings.append(f"Could not remove saved originals from {directory.name}: {exc.strerror or exc}")
+        self._backup_dirs.clear()
+        self._backups.clear()
+        self._managed_outputs.clear()
+        return warnings
 
     # ------------------------------------------------------------------ the whole job
     def _execute(self) -> ItemResult:
@@ -525,6 +636,12 @@ class _SheetRun:
         reader = open_frame_source(source, cfg, info, control=ctx.control, fast_seek=bool(options["extract.fast_seek"]))
         try:
             display = _display_size(reader, info)
+            max_pixels = int(ctx.services.config.get("advanced", "limits.max_image_pixels", 0) or 0)
+            if reader.backend == "opencv" and max_pixels and display[0] * display[1] > max_pixels:
+                raise ToolError(
+                    f"{source.name} is too large for the OpenCV frame reader",
+                    hint="Install FFmpeg or raise 'advanced.limits.max_image_pixels' in Settings.",
+                )
             composer = self._composer(info, plan, display) if options["sheet.generate"] else None
             if composer is not None and self.planner.overwrite == "skip":
                 existing = self._existing_sheet(composer)
@@ -557,7 +674,11 @@ class _SheetRun:
         if failed:
             self.notes.append(f"{failed} of {total} frames could not be extracted.")
         ctx.progress(1.0, "Done")
-        return self._result(info, reader, plan, extracted, kept)
+        result = self._result(info, reader, plan, extracted, kept)
+        warnings = self._commit_backups()
+        if warnings:
+            result.message += " \u00b7 " + " ".join(warnings)
+        return result
 
     # ------------------------------------------------------------------ setup
     def _composer(self, info: MediaInfo, plan: FramePlan, display: tuple[int, int]) -> SheetComposer:
@@ -595,6 +716,12 @@ class _SheetRun:
         )
         self.frames_target, self.frames_dir = target, target.path
         self.frame_size = frames_size(display, str(options["frames.resolution"]))
+        max_pixels = int(self.ctx.services.config.get("advanced", "limits.max_image_pixels", 0) or 0)
+        if max_pixels and self.frame_size[0] * self.frame_size[1] > max_pixels:
+            raise ToolError(
+                f"The selected frame resolution exceeds the {max_pixels:,}-pixel limit",
+                hint="Choose a lower frame resolution or raise 'advanced.limits.max_image_pixels' in Settings.",
+            )
         self.frame_planner = replace(
             self.planner,
             location="custom",
@@ -657,6 +784,7 @@ class _SheetRun:
             with self.frame_planner.plan(self.source, self.fmt.extension, fields, index=self.index) as target:
                 if target.skip:
                     return
+                self._backup_existing(target.path)
                 result = write_prepared(Prepared(self.fmt, picture), target.path, self.frame_settings, control=self.ctx.control)
             self.written.append(target.path)
             self.frame_bytes += result.output_size
@@ -673,6 +801,7 @@ class _SheetRun:
                 if target.skip:
                     self.notes.append(f"Sheet {page.number} already exists and was kept.")
                     return
+                self._backup_existing(target.path)
                 result = write_prepared(Prepared(self.fmt, page.image), target.path, self.sheet_settings, control=self.ctx.control)
             self.written.append(target.path)
             self.sheets.append(_SheetFile(target.path, size, page.frames, result.output_size))

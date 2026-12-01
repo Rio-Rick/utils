@@ -9,7 +9,13 @@ from pathlib import Path
 import pytest
 
 from app.core.config_manager import ConfigManager
-from app.core.logger import LOGGER_NAME, RedactingFilter, configure_from_config, configure_logging, log_file_path
+from app.core.logger import (
+    LOGGER_NAME,
+    RedactingFilter,
+    configure_from_config,
+    configure_logging,
+    log_file_path,
+)
 
 
 def ours(logger: logging.Logger) -> list[logging.Handler]:
@@ -54,6 +60,30 @@ class TestRedaction:
         assert f.filter(record)
         assert record.getMessage() == "failed ~/a.png"
         assert "/home/alice" not in (record.exc_text or "")
+
+    def test_filter_redacts_exception_before_formatter_runs(self) -> None:
+        f = RedactingFilter("home", home="/home/alice")
+        try:
+            raise ValueError("bad /home/alice/secret.txt")
+        except ValueError:
+            import sys
+
+            record = logging.LogRecord("x", logging.ERROR, __file__, 1, "failed", (), sys.exc_info())
+        f.filter(record)
+        formatted = logging.Formatter().format(record)
+        assert "/home/alice" not in formatted
+        assert "bad ~/secret.txt" in formatted
+
+    def test_filter_keeps_malformed_message_visible_without_raising(self) -> None:
+        class InvalidMessage:
+            def __str__(self) -> str:
+                raise RuntimeError("secret")
+
+        record = logging.LogRecord("x", logging.ERROR, __file__, 1, InvalidMessage(), (), None)
+        RedactingFilter().filter(record)
+        assert logging.Formatter().format(record).endswith(
+            "<unformattable log message (RuntimeError)>"
+        )
 
 
 class TestConfigure:

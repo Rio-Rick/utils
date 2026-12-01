@@ -50,12 +50,17 @@ class RedactingFilter(logging.Filter):
             return True
         try:
             message = record.getMessage()
-        except Exception:  # a malformed log call must never break logging
-            return True
+        except Exception as exc:  # noqa: BLE001 - malformed records must not break logging
+            message = f"<unformattable log message ({type(exc).__name__})>"
         record.msg = self.redact(message)
         record.args = ()
-        if record.exc_text:
+        if record.exc_info:
+            record.exc_text = self.redact(logging.Formatter().formatException(record.exc_info))
+            record.exc_info = None
+        elif record.exc_text:
             record.exc_text = self.redact(record.exc_text)
+        if record.stack_info:
+            record.stack_info = self.redact(record.stack_info)
         return True
 
 

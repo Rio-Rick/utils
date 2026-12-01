@@ -9,7 +9,9 @@ import pytest
 from PIL import Image, ImageChops
 
 from app.core.errors import ToolError
+from app.core.naming import OutputTarget
 from app.tools.base import InputMode, RunContext, WorkItem
+from app.tools.image.common import save_image
 
 
 def _run(services, tool_id: str, source: Path, tmp_path: Path, overrides: dict | None = None):
@@ -178,3 +180,21 @@ def test_image_comparison_palette_and_watermark_outputs_are_valid(services, tmp_
                 difference.close()
         finally:
             original_rgba.close()
+
+
+def test_shared_image_writer_applies_quality_to_avif(services, tmp_path: Path, monkeypatch) -> None:
+    image = Image.new("RGB", (4, 4), "blue")
+    target = OutputTarget(tmp_path / "quality.avif")
+    captured = {}
+
+    def fake_save(_image, path, *, format, **options):
+        captured.update(format=format, **options)
+        Path(path).write_bytes(b"encoded")
+
+    monkeypatch.setattr(Image.Image, "save", fake_save)
+    try:
+        with target:
+            save_image(image, target, RunContext(services), format="AVIF", quality=23)
+    finally:
+        image.close()
+    assert captured == {"format": "AVIF", "quality": 23}

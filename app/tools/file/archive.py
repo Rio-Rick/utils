@@ -502,8 +502,7 @@ class ArchiveExtractor(BatchTool):
             return ItemResult(outputs=[target.path], message="Output folder already exists; extraction skipped.", skipped=True)
         try:
             with target:
-                stage = ctx.temp_dir() / "archive-extraction"
-                stage.mkdir()
+                stage = Path(tempfile.mkdtemp(prefix="archive-extraction-", dir=ctx.temp_dir()))
                 if kind == "zip":
                     copied = 0
                     with zipfile.ZipFile(source) as archive:

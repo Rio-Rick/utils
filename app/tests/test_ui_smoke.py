@@ -15,7 +15,10 @@ from app.core.dependency_manager import DependencyStatus, InstallHint
 from app.core.history_manager import HistoryEntry
 from app.core.services import Services
 from app.tools.base import Category
+from app.ui.components import file_table as file_table_module
 from app.ui.components.common import page_header
+from app.ui.components.drop_area import DropArea
+from app.ui.components.file_table import FileTable
 from app.ui.components.option_form import OptionForm
 from app.ui.components.worker import BackgroundTasks
 from app.ui.main_window import MainWindow
@@ -79,6 +82,36 @@ def test_page_header_moves_actions_below_title_when_narrow(qapp: QApplication) -
     assert all(not action.geometry().isEmpty() for action in actions)
     assert all(action.geometry().right() <= header.width() for action in actions)
     header.close()
+
+
+def test_drop_area_controls_fit_at_its_minimum_height(qapp: QApplication) -> None:
+    area = DropArea()
+    try:
+        area.resize(520, area.minimumSizeHint().height())
+        area.show()
+        qapp.processEvents()
+        assert area.layout().sizeHint().height() <= area.height()
+        assert all(
+            button.geometry().bottom() < area.height()
+            for button in area.findChildren(QPushButton)
+        )
+    finally:
+        area.close()
+
+
+def test_file_table_reports_when_the_default_app_cannot_open_an_item(
+    qapp: QApplication, tmp_path: Path, monkeypatch
+) -> None:
+    source = tmp_path / "input.png"
+    source.write_bytes(b"input")
+    table = FileTable()
+    messages: list[tuple[str, str]] = []
+    table.notify.connect(lambda message, kind: messages.append((message, kind)))
+    monkeypatch.setattr(file_table_module.QDesktopServices, "openUrl", lambda _url: False)
+
+    table._open_path(source)
+
+    assert messages == [("Could not open the selected item with the default application.", "warn")]
 
 
 def test_short_background_tasks_finish_on_the_gui_thread(qapp: QApplication, wait_until) -> None:
@@ -149,6 +182,14 @@ def test_narrow_window_reflows_tool_preview_and_jobs_panel(qapp: QApplication, s
         assert isinstance(page, ToolPage)
         assert page._preview_column.isHidden()
         assert window.dockWidgetArea(window.jobs_panel) == Qt.DockWidgetArea.BottomDockWidgetArea
+        assert page._left_scroll.verticalScrollBar().maximum() > 0
+        assert page._left_scroll.horizontalScrollBar().maximum() == 0
+        assert page.drop.height() >= page.drop.minimumSizeHint().height()
+        assert all(
+            button.geometry().bottom() < page.drop.height()
+            for button in page.drop.findChildren(QPushButton)
+        )
+        assert page._start.isVisible()
         header_bounds = page._option_header.geometry()
         assert all(
             header_bounds.contains(widget.geometry())
@@ -182,6 +223,13 @@ def test_dashboard_sections_remain_reachable_in_a_short_window(qapp: QApplicatio
         assert dashboard._scroll.horizontalScrollBar().maximum() == 0
         assert dashboard._content.width() <= dashboard._scroll.viewport().width()
         assert "dependencies" in dashboard._sections
+        dependency_section = dashboard._sections["dependencies"]
+        assert "Not checked" in [
+            label.text() for label in dependency_section.findChildren(QLabel)
+        ]
+        assert all(button.property("variant") == "tile" for button in dashboard._quick_action_buttons)
+        dashboard.refresh()
+        assert dependency_section.isHidden()
 
         window.resize(1280, 800)
         qapp.processEvents()

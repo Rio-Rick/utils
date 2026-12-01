@@ -168,7 +168,7 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | `ffmpeg.loglevel` | FFmpeg log level | `"error"` | one of: quiet, fatal, error, warning, info | Verbosity of FFmpeg's own messages (shown in job logs).; advanced |
 | `environment` | Environment variables for child processes | `{}` | map | Extra variables passed to FFmpeg & co, as NAME: value. Loader and interpreter variables (LD_*, PYTHON*, PATH ...) are refused.; advanced; sensitive; omitted from exports by default |
 | `tool_overrides` | Per-tool defaults | `{}` | map | Override the defaults of a single tool, e.g. image.converter: {quality: 90}. Option names are listed in docs/configuration.md.; advanced |
-| `limits.max_image_pixels` | Maximum image size | `200000000` | int 1000000..2000000000 pixels | Images with more pixels are refused (protects against decompression bombs and out-of-memory).; advanced |
+| `limits.max_image_pixels` | Maximum image size | `60000000` | int 1000000..2000000000 pixels | Images with more pixels are refused (protects against decompression bombs and out-of-memory).; advanced |
 | `limits.process_timeout` | External process timeout | `0` | int 0..86400 s | Stop FFmpeg & co if one call runs longer than this. 0 = no limit.; advanced |
 
 ### `shortcuts.yaml` — Keyboard shortcuts
@@ -530,6 +530,7 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | `pdf_to_images.page.start` | First page | `1` | int 1..100000 |  |
 | `pdf_to_images.page.end` | Last page | `0` | int 0..100000 | 0 renders through the final page. |
 | `pdf_to_images.max_pages` | Maximum pages per PDF | `100` | int 1..1000 | advanced |
+| `pdf_to_images.max_total_pixels` | Maximum rendered pixels | `60000000` | int 1000000..200000000 | Caps memory use across the selected pages.; advanced |
 | `pdf_to_images.folder_template` | Output folder name | `"{name}_pages"` | str | May use {name}, {index}, {pages} and {format}. |
 | `pdf_to_images.page_template` | Page filename | `"{name}_page_{page:03d}"` | str | May use {name}, {page}, {pages}, {format} and {index}. |
 | `pdf_to_images.background` | JPEG background | `"#ffffff"` | hex colour (#rrggbb or #rrggbbaa) | shown when `pdf_to_images.format` in `jpeg` |

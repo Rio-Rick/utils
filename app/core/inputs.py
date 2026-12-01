@@ -66,12 +66,6 @@ def collect_files(
     def matches(path: Path) -> bool:
         return not wanted or extension_of(path) in wanted
 
-    def full() -> bool:
-        if limit and len(result.files) >= limit:
-            result.truncated = True
-            return True
-        return False
-
     def accept(path: Path, base: Path | None) -> None:
         try:
             key = path.resolve()
@@ -79,19 +73,28 @@ def collect_files(
             key = path.absolute()
         if key in seen:
             return
+        if limit and len(result.files) >= limit:
+            result.truncated = True
+            return
         seen.add(key)
         result.files.append((path, base))
 
     for raw in paths:
-        if (cancelled and cancelled()) or full():
+        if cancelled and cancelled():
             break
         path = Path(os.path.expanduser(str(raw)))
         try:
-            if path.is_dir():
-                _walk(path, accept, matches, recursive, include_hidden, skip, full, cancelled, result)
+            if path.is_symlink() and path.is_dir():
+                result.skipped.append((path, "symbolic link folders are not scanned"))
+            elif path.is_dir():
+                _walk(path, accept, matches, recursive, include_hidden, skip, cancelled, result)
+                if result.truncated:
+                    break
             elif path.is_file():
                 if matches(path):
                     accept(path, None)
+                    if result.truncated:
+                        break
                 else:
                     result.skipped.append((path, "unsupported file type"))
             else:
@@ -108,7 +111,6 @@ def _walk(
     recursive: bool,
     include_hidden: bool,
     skip: frozenset[str],
-    full: Callable[[], bool],
     cancelled: Callable[[], bool] | None,
     result: ScanResult,
 ) -> None:
@@ -131,8 +133,8 @@ def _walk(
             if not matches(candidate):
                 result.ignored += 1
                 continue
-            if full():
-                return
-            if candidate.is_symlink() and not candidate.exists():
-                continue  # dangling link
+            if candidate.is_symlink():
+                continue
             accept(candidate, root)
+            if result.truncated:
+                return

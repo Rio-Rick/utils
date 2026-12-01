@@ -103,3 +103,30 @@ def test_pdf_page_rendering_discards_staged_pages_after_failure(services, tmp_pa
     assert sentinel.read_text() == "existing output must remain intact"
     assert list(output_folder.iterdir()) == [sentinel]
     assert not list(output_dir.glob(".lmt-pdf-pages-*"))
+
+
+def test_pdf_page_rendering_checks_pixel_budget_before_allocating_bitmaps(services, tmp_path: Path) -> None:
+    pytest.importorskip("pypdfium2")
+    source = tmp_path / "large-page.pdf"
+    image = Image.new("RGB", (500, 500), (30, 60, 90))
+    try:
+        image.save(source, format="PDF", resolution=72)
+    finally:
+        image.close()
+
+    tool = services.plugins.get("image.pdf_to_images")
+    assert tool is not None
+    options = tool.resolve_options(
+        services,
+        overrides={
+            "dpi": 600,
+            "page.end": 1,
+            "max_total_pixels": 1_000_000,
+            "output.location": "custom",
+            "output.directory": str(tmp_path / "rendered"),
+        },
+    )
+    with pytest.raises(ToolError, match="pixel limit"):
+        tool.run_item(WorkItem(source), options, RunContext(services))
+    assert not (tmp_path / "rendered" / "large-page_pages").exists()
+    assert not list((tmp_path / "rendered").glob(".lmt-pdf-pages-*"))

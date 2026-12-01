@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import heapq
 import mimetypes
 import os
 import stat
@@ -282,45 +283,53 @@ class FolderSizeAnalyzer(BatchTool):
         if not folder_text:
             raise ToolError("Choose a folder to analyze")
         folder = Path(folder_text).expanduser()
-        if not folder.is_dir():
+        if folder.is_symlink() or not folder.is_dir():
             raise ToolError(f"{folder} is not a readable folder")
         total_bytes = file_count = directory_count = 0
-        largest: list[tuple[int, Path]] = []
+        largest_count = int(options["largest_count"])
+        largest: list[tuple[int, str, Path]] = []
         errors: list[str] = []
         ctx.progress(0, "Scanning folder")
 
+        def remember_error(message: str) -> None:
+            if len(errors) < 20:
+                errors.append(message)
+
         def on_error(exc: OSError) -> None:
-            errors.append(str(exc))
+            remember_error(str(exc))
 
         for root, directories, filenames in os.walk(folder, topdown=True, followlinks=False, onerror=on_error):
             ctx.control.check()
             root_path = Path(root)
             directories[:] = [name for name in directories if not (root_path / name).is_symlink()]
+            directory_count += len(directories)
             if not options["recursive"]:
                 directories.clear()
-            directory_count += len(directories)
             for name in filenames:
                 ctx.control.check()
                 path = root_path / name
                 try:
                     info = path.stat(follow_symlinks=False)
                 except OSError as exc:
-                    errors.append(f"{path}: {exc}")
+                    remember_error(f"{path}: {exc}")
                     continue
                 if not stat.S_ISREG(info.st_mode):
                     continue
                 file_count += 1
                 total_bytes += info.st_size
-                largest.append((info.st_size, path))
+                if largest_count:
+                    heapq.heappush(largest, (info.st_size, str(path), path))
+                    if len(largest) > largest_count:
+                        heapq.heappop(largest)
                 if file_count % 100 == 0:
                     ctx.progress(0, f"Scanned {file_count:,} files")
         if errors:
             raise ToolError(
                 "The folder could not be scanned completely",
-                detail="\n".join(errors[:20]),
+                detail="\n".join(errors),
                 hint="Check folder permissions and try again.",
             )
-        largest.sort(key=lambda pair: pair[0], reverse=True)
+        largest.sort(reverse=True)
         record = {
             "folder": str(folder.resolve()),
             "recursive": bool(options["recursive"]),
@@ -330,7 +339,7 @@ class FolderSizeAnalyzer(BatchTool):
             "total_human": human_size(total_bytes),
             "largest_files": [
                 {"path": str(path), "size_bytes": size, "size_human": human_size(size)}
-                for size, path in largest[: int(options["largest_count"])]
+                for size, _path_text, path in largest
             ],
         }
         ctx.progress(0.9, "Writing report")
@@ -522,14 +531,14 @@ class BatchFileRenamer(BatchTool):
             raise ToolError("Select at least one file to rename")
         if len(set(sources)) != len(sources):
             raise ToolError("The same file appears more than once in the selection")
-        source_real: set[Path] = set()
+        resolved_sources: dict[Path, Path] = {}
         destinations: dict[Path, Path] = {}
         start = int(options["start_index"])
         for offset, source in enumerate(sources):
             if source.is_symlink() or not source.is_file():
                 raise ToolError(f"{source.name} is not a regular file", hint="Symlinks and folders are not renamed.")
             try:
-                source_real.add(source.resolve(strict=True))
+                resolved_sources[source] = source.resolve(strict=True)
             except OSError as exc:
                 raise ToolError(f"Cannot access {source.name}: {exc.strerror or exc}") from exc
             fields = standard_fields(source, source.suffix.lstrip("."), start + offset)
@@ -546,8 +555,11 @@ class BatchFileRenamer(BatchTool):
             return ItemResult(outputs=list(sources), message="No names changed")
         if len(set(changed.values())) != len(changed):
             raise ToolError("The rename template produces duplicate filenames", hint="Include {index} to make names unique.")
+        changed_source_real = {resolved_sources[source] for source in changed}
         for destination in changed.values():
-            if (destination.exists() or destination.is_symlink()) and destination.resolve() not in source_real:
+            if destination.is_symlink():
+                raise ToolError(f"{destination.name} conflicts with a symbolic link")
+            if destination.exists() and destination.resolve(strict=True) not in changed_source_real:
                 raise ToolError(f"{destination.name} already exists", hint="Choose a different template or remove the conflicting file.")
 
         staged: dict[Path, Path] = {}

@@ -8,7 +8,13 @@ from pathlib import Path
 import pytest
 
 from app.core.errors import ToolError
-from app.core.naming import OutputPlanner, check_template, render_template, sanitize_filename, template_fields
+from app.core.naming import (
+    OutputPlanner,
+    check_template,
+    render_template,
+    sanitize_filename,
+    template_fields,
+)
 
 
 def test_sanitize_removes_separators_and_dots():
@@ -196,6 +202,30 @@ def test_plan_dir_overwrite_reuses_and_skip_leaves_it_alone(tmp_path: Path):
 
     fresh = OutputPlanner(location="same", overwrite="skip").plan_dir(src, "other_frames")
     assert not fresh.skip and fresh.path.is_dir()
+
+
+def test_plan_dir_overwrite_discards_new_folder_when_the_job_fails(tmp_path: Path):
+    source = tmp_path / "movie.mp4"
+    source.write_bytes(b"x")
+    target = OutputPlanner(location="same", overwrite="overwrite").plan_dir(source, "fresh_frames")
+    assert target.reserved
+
+    with pytest.raises(RuntimeError), target:
+        raise RuntimeError("processing failed")
+
+    assert not target.path.exists()
+
+
+def test_plan_dir_overwrite_rejects_symlinked_output_folder(tmp_path: Path):
+    source = tmp_path / "movie.mp4"
+    source.write_bytes(b"x")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (tmp_path / "linked_frames").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ToolError, match="symbolic link"):
+        OutputPlanner(location="same", overwrite="overwrite").plan_dir(source, "linked_frames")
+    assert list(outside.iterdir()) == []
 
 
 def test_plan_dir_name_taken_by_a_file(tmp_path: Path):

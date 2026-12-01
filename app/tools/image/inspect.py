@@ -33,6 +33,23 @@ from app.tools.output import write_json_target
 
 _IMAGE_INPUTS = image_engine.input_extensions()
 _LIMIT = 1 << 30
+_PIXEL_HASH_TILE = (1024, 256)
+
+
+def _pixel_digest(image: Image.Image, ctx: RunContext) -> str:
+    """Hash decoded pixels in bounded tiles instead of allocating a second full-size byte buffer."""
+    digest = hashlib.sha256()
+    digest.update(f"{image.width}x{image.height}:".encode())
+    tile_width, tile_height = _PIXEL_HASH_TILE
+    for top in range(0, image.height, tile_height):
+        for left in range(0, image.width, tile_width):
+            ctx.control.check()
+            tile = image.crop((left, top, min(left + tile_width, image.width), min(top + tile_height, image.height)))
+            try:
+                digest.update(tile.tobytes())
+            finally:
+                tile.close()
+    return digest.hexdigest()
 
 
 def _digest_file(path: Path, ctx: RunContext) -> str:
@@ -334,10 +351,7 @@ class DuplicateImageFinder(BatchTool):
                 try:
                     rgba = image.convert("RGBA")
                     try:
-                        digest = hashlib.sha256()
-                        digest.update(f"{rgba.width}x{rgba.height}:".encode())
-                        digest.update(rgba.tobytes())
-                        key = digest.hexdigest()
+                        key = _pixel_digest(rgba, ctx)
                     finally:
                         rgba.close()
                 finally:

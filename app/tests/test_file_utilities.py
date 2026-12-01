@@ -203,6 +203,80 @@ def test_folder_size_analyzer_requires_a_path_and_reports_sizes(services, tmp_pa
     assert Path(report["largest_files"][0]["path"]).name == "b.txt"
 
 
+def test_folder_size_analyzer_rejects_a_symlink_root_and_keeps_only_requested_largest_files(services, tmp_path: Path) -> None:
+    tool = services.plugins.get("file.folder_size")
+    assert tool is not None
+    source = tmp_path / "source"
+    source.mkdir()
+    for name, size in (("small.txt", 1), ("medium.txt", 3), ("large.txt", 5)):
+        (source / name).write_bytes(b"x" * size)
+    (source / "nested").mkdir()
+    link = tmp_path / "linked"
+    link.symlink_to(source, target_is_directory=True)
+    with pytest.raises(ToolError, match="not a readable folder"):
+        tool.run_item(
+            WorkItem(label=tool.name),
+            tool.resolve_options(services, overrides={"folder": str(link)}),
+            RunContext(services),
+        )
+
+    options = tool.resolve_options(
+        services,
+        overrides={
+            "folder": str(source),
+            "recursive": False,
+            "largest_count": 1,
+            "output.location": "custom",
+            "output.directory": str(tmp_path / "reports"),
+        },
+    )
+    result = tool.run_item(WorkItem(label=tool.name), options, RunContext(services))
+    report = json.loads(result.primary_output.read_text())
+    assert report["directory_count"] == 1
+    assert [Path(entry["path"]).name for entry in report["largest_files"]] == ["large.txt"]
+
+
+def test_folder_size_analyzer_bounds_scan_error_details(services, tmp_path: Path, monkeypatch) -> None:
+    tool = services.plugins.get("file.folder_size")
+    assert tool is not None
+    folder = tmp_path / "source"
+    folder.mkdir()
+
+    def failing_walk(_path, *, onerror, **_kwargs):
+        for index in range(50):
+            onerror(OSError(f"problem-{index}"))
+        yield str(folder), [], []
+
+    monkeypatch.setattr(file_utilities.os, "walk", failing_walk)
+    options = tool.resolve_options(services, overrides={"folder": str(folder)})
+    with pytest.raises(ToolError, match="could not be scanned completely") as caught:
+        tool.run_item(WorkItem(label=tool.name), options, RunContext(services))
+
+    assert caught.value.detail is not None
+    assert len(caught.value.detail.splitlines()) == 20
+
+
+def test_batch_renamer_rejects_a_collision_with_an_unchanged_selected_source(services, tmp_path: Path) -> None:
+    lower = tmp_path / "report.txt"
+    upper = tmp_path / "report.TXT"
+    lower.write_text("lower")
+    upper.write_text("upper")
+    tool = services.plugins.get("file.batch_renamer")
+    assert tool is not None
+    options = tool.resolve_options(
+        services,
+        overrides={"template": "{name}", "extension_case": "uppercase"},
+    )
+    with pytest.raises(ToolError, match="already exists"):
+        tool.run_item(
+            WorkItem(lower, extra={"index": 1, "sources": [str(lower), str(upper)]}),
+            options,
+            RunContext(services),
+        )
+    assert lower.read_text() == "lower"
+    assert upper.read_text() == "upper"
+
+
 def test_checksum_settings_can_open_with_an_empty_default(services, tmp_path: Path) -> None:
     tool = services.plugins.get("file.checksum_verify")
     assert tool is not None
