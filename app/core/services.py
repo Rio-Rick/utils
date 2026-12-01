@@ -15,6 +15,7 @@ from app import __version__, paths
 from app.core.config_manager import ConfigManager
 from app.core.dependency_manager import DependencyManager
 from app.core.logger import configure_from_config
+from app.core.preset_manager import PresetManager
 from app.core.plugin_manager import PluginManager
 
 if TYPE_CHECKING:
@@ -31,6 +32,7 @@ class Services:
     deps: DependencyManager
     plugins: PluginManager
     history: HistoryManager | None = None
+    presets: PresetManager | None = None
 
     @classmethod
     def create(
@@ -57,7 +59,8 @@ class Services:
             from app.core.history_manager import HistoryManager
 
             history = HistoryManager(paths.data_dir() / "history.sqlite3", config)
-        return cls(config, deps, plugins, history)
+        presets = PresetManager(config.user_dir / "presets.json", paths.builtin_presets_dir() / "defaults.json")
+        return cls(config, deps, plugins, history, presets)
 
     def close(self) -> None:
         """Release resources (history database)."""

@@ -26,6 +26,7 @@ Import/export is available in Settings. Sensitive paths, process arguments and e
 | `config/defaults/image.yaml` | Image tools |
 | `config/defaults/contact_sheet.yaml` | Contact sheet |
 | `config/defaults/video.yaml` | Video tools |
+| `config/defaults/utilities.yaml` | Text utilities |
 
 ## Built-in tools
 
@@ -35,6 +36,15 @@ Import/export is available in Settings. Sensitive paths, process arguments and e
 | `image.converter` — Image Converter | `image.yaml` | `converter` |
 | `video.contact_sheet` — Video to Contact Sheet | `contact_sheet.yaml` | `(root)` |
 | `video.converter` — Video Converter | `video.yaml` | `converter` |
+| `other.base64_text` — Base64 Encoder / Decoder | `utilities.yaml` | `base64_text` |
+| `other.color_converter` — Color Converter | `utilities.yaml` | `color_converter` |
+| `other.json_formatter` — JSON Formatter | `utilities.yaml` | `json_formatter` |
+| `other.password_generator` — Random Password Generator | `utilities.yaml` | `password_generator` |
+| `other.unit_converter` — Unit Converter | `utilities.yaml` | `unit_converter` |
+| `other.timestamp_converter` — Unix Timestamp Converter | `utilities.yaml` | `timestamp_converter` |
+| `other.url_codec` — URL Encoder / Decoder | `utilities.yaml` | `url_codec` |
+| `other.uuid_generator` — UUID Generator | `utilities.yaml` | `uuid_generator` |
+| `other.xml_formatter` — XML Formatter | `utilities.yaml` | `xml_formatter` |
 
 Tool settings are declared by each tool and appear in the same **Settings** page. A section of `(root)` means its keys are at the top level of that domain's YAML file.
 
@@ -316,3 +326,92 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | `converter.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
 | `converter.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
 | `converter.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+
+### `utilities.yaml` — Text utilities
+
+| Key | Name | Default | Accepted values | Notes |
+| --- | --- | --- | --- | --- |
+| `base64_text.mode` | Action | `"encode"` | one of: encode, decode |  |
+| `base64_text.text` | Text | `""` | text | Text to transform. |
+| `base64_text.urlsafe` | URL-safe alphabet | `false` | true or false | Use '-' and '_' instead of '+' and '/'. |
+| `base64_text.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `base64_text.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `base64_text.output.location` in `subfolder` |
+| `base64_text.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `base64_text.output.location` in `custom` |
+| `base64_text.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `base64_text.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `base64_text.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `color_converter.value` | Colour | `"#6c8cff"` | str | Examples: #6c8cff, rgb(108, 140, 255), navy. |
+| `color_converter.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `color_converter.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `color_converter.output.location` in `subfolder` |
+| `color_converter.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `color_converter.output.location` in `custom` |
+| `color_converter.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `color_converter.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `color_converter.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `json_formatter.mode` | Action | `"format"` | one of: format, minify |  |
+| `json_formatter.text` | Text | `""` | text | Text to transform. |
+| `json_formatter.indent` | Indentation | `2` | int 0..8 | Spaces per nesting level.; shown when `json_formatter.mode` in `format` |
+| `json_formatter.sort_keys` | Sort object keys | `false` | true or false | Sort keys alphabetically. |
+| `json_formatter.ensure_ascii` | Escape non-ASCII characters | `false` | true or false | Write non-ASCII text as \\u escapes. |
+| `json_formatter.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `json_formatter.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `json_formatter.output.location` in `subfolder` |
+| `json_formatter.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `json_formatter.output.location` in `custom` |
+| `json_formatter.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `json_formatter.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `json_formatter.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `password_generator.length` | Length | `20` | int 8..256 |  |
+| `password_generator.count` | Number of passwords | `1` | int 1..50 |  |
+| `password_generator.lowercase` | Lowercase letters | `true` | true or false |  |
+| `password_generator.uppercase` | Uppercase letters | `true` | true or false |  |
+| `password_generator.digits` | Digits | `true` | true or false |  |
+| `password_generator.symbols` | Symbols | `false` | true or false |  |
+| `password_generator.exclude_ambiguous` | Exclude ambiguous characters | `true` | true or false |  |
+| `password_generator.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `password_generator.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `password_generator.output.location` in `subfolder` |
+| `password_generator.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `password_generator.output.location` in `custom` |
+| `password_generator.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `password_generator.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `password_generator.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `unit_converter.category` | Category | `"length"` | one of: length, mass, data, temperature |  |
+| `unit_converter.value` | Value | `1.0` | float -1000000000000000..1000000000000000 |  |
+| `unit_converter.from_unit` | From | `"m"` | one of: mm, cm, m, km, in, ft, mi, g, kg, oz, lb, B, kB, MB, GB, KiB, MiB, GiB, C, F, K |  |
+| `unit_converter.to_unit` | To | `"cm"` | one of: mm, cm, m, km, in, ft, mi, g, kg, oz, lb, B, kB, MB, GB, KiB, MiB, GiB, C, F, K |  |
+| `unit_converter.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `unit_converter.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `unit_converter.output.location` in `subfolder` |
+| `unit_converter.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `unit_converter.output.location` in `custom` |
+| `unit_converter.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `unit_converter.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `unit_converter.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `timestamp_converter.mode` | Action | `"unix_to_datetime"` | one of: unix_to_datetime, datetime_to_unix |  |
+| `timestamp_converter.value` | Value | `"0"` | str | Unix seconds or an ISO-8601 date such as 2025-01-01T12:00:00Z. |
+| `timestamp_converter.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `timestamp_converter.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `timestamp_converter.output.location` in `subfolder` |
+| `timestamp_converter.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `timestamp_converter.output.location` in `custom` |
+| `timestamp_converter.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `timestamp_converter.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `timestamp_converter.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `url_codec.mode` | Action | `"encode"` | one of: encode, decode |  |
+| `url_codec.text` | Text | `""` | text | Text to transform. |
+| `url_codec.plus_for_spaces` | Use + for spaces | `false` | true or false | Use form-style encoding where spaces become +. |
+| `url_codec.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `url_codec.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `url_codec.output.location` in `subfolder` |
+| `url_codec.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `url_codec.output.location` in `custom` |
+| `url_codec.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `url_codec.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `url_codec.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `uuid_generator.count` | Number of UUIDs | `1` | int 1..100 |  |
+| `uuid_generator.uppercase` | Uppercase | `false` | true or false |  |
+| `uuid_generator.braces` | Wrap in braces | `false` | true or false |  |
+| `uuid_generator.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `uuid_generator.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `uuid_generator.output.location` in `subfolder` |
+| `uuid_generator.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `uuid_generator.output.location` in `custom` |
+| `uuid_generator.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `uuid_generator.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `uuid_generator.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |
+| `xml_formatter.text` | Text | `""` | text | Text to transform. |
+| `xml_formatter.indent` | Indentation | `2` | int 0..8 | Spaces per nesting level. |
+| `xml_formatter.output.location` | Output location | `"subfolder" (inherits `processing.output.location`)` | one of: subfolder, same, custom | Where results are written: next to the source, in a sub-folder next to the source, or in a custom folder. Tools inherit this unless they override it. |
+| `xml_formatter.output.subfolder_name` | Sub-folder name | `"converted" (inherits `processing.output.subfolder_name`)` | str | Used when the location is 'sub-folder'.; shown when `xml_formatter.output.location` in `subfolder` |
+| `xml_formatter.output.directory` | Output directory | `"" (inherits `processing.output.directory`)` | dir | Used when the location is 'custom'. Empty = default output directory of the application settings.; shown when `xml_formatter.output.location` in `custom` |
+| `xml_formatter.output.naming_template` | Output naming template | `"{name}" (inherits `processing.output.naming_template`)` | str | File name without extension. Fields: {name} {ext} {index} {date} {time} {datetime} {parent}, plus tool specific ones such as {format} {width} {height}. Use {index:03d} for zero padding. Example: {name}_{width}x{height}. |
+| `xml_formatter.output.overwrite` | If the output file exists | `"rename" (inherits `processing.output.overwrite`)` | one of: rename, overwrite, skip | 'rename' adds a number, 'overwrite' replaces the file, 'skip' leaves it untouched. |
+| `xml_formatter.output.preserve_structure` | Keep folder structure | `true (inherits `processing.output.preserve_structure`)` | true or false | When a folder is added, mirror its sub-folders in the output. |

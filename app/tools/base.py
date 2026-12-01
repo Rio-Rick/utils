@@ -37,11 +37,13 @@ from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
+from app import paths
 from app.core import inputs
 from app.core.config_defs import PROCESSING_SETTINGS
 from app.core.config_schema import Kind, Setting
 from app.core.control import JobControl
 from app.core.errors import ToolError
+from app.core.naming import OutputPlanner, OutputTarget
 
 if TYPE_CHECKING:
     from app.core.services import Services
@@ -176,6 +178,25 @@ def output_settings() -> tuple[Setting, ...]:
     )
 
 
+def standalone_output_target(
+    options: Mapping[str, Any],
+    services: Services,
+    extension: str,
+    *,
+    name: str = "output",
+) -> OutputTarget:
+    """Reserve an output for a generator with no source file.
+
+    With no source, "same" and "subfolder" have no useful directory. In that case the
+    configured output directory is used, falling back to the app's private exports folder.
+    """
+    fallback = str(services.config.get("app", "directories.output", "") or "")
+    planner = OutputPlanner.from_options(options, fallback_directory=fallback)
+    directory = planner.directory or planner.fallback_directory or str(paths.data_dir() / "exports")
+    planner = dataclasses.replace(planner, location="custom", directory=directory)
+    return planner.plan(None, extension, {"name": name})
+
+
 class Tool:
     """Metadata and options common to every tool. Subclass :class:`BatchTool`."""
 
@@ -291,6 +312,8 @@ class BatchTool(Tool):
 
     def make_items(self, scan: inputs.ScanResult, options: Mapping[str, Any]) -> list[WorkItem]:
         """Scan result -> work items. Override for tools that group inputs (merge, per-page)."""
+        if self.input_mode is InputMode.NONE:
+            return [WorkItem(label=self.name, extra={"index": 1})]
         if self.input_mode is InputMode.MERGE and scan.files:
             return [WorkItem(scan.files[0][0], scan.files[0][1], f"{len(scan.files)} files", {"sources": [str(p) for p in scan.paths]})]
         return [WorkItem(path, base, extra={"index": number}) for number, (path, base) in enumerate(scan.files, start=1)]
@@ -348,5 +371,6 @@ def unregister_tool(tool_id: str) -> None:
 
 __all__ = [
     "BatchTool", "Category", "InputMode", "ItemResult", "Kind", "RunContext", "Setting", "Tool",
-    "WorkItem", "output_settings", "register_tool", "registered_tool_classes", "unregister_tool",
+    "WorkItem", "output_settings", "register_tool", "registered_tool_classes", "standalone_output_target",
+    "unregister_tool",
 ]

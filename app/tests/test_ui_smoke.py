@@ -17,6 +17,7 @@ from app.ui.main_window import MainWindow
 from app.ui.pages.catalog_page import CatalogPage
 from app.ui.pages.dashboard import DashboardPage
 from app.ui.pages.history_page import HistoryPage
+from app.ui.pages.presets_page import PresetsPage
 from app.ui.pages.settings_page import SettingsPage
 from app.ui.pages.tool_page import ToolPage
 from app.ui.theme import ThemeManager, build_palette
@@ -85,6 +86,11 @@ def test_main_window_navigation_and_configurable_sidebar(qapp: QApplication, ser
         assert isinstance(window.stack.currentWidget(), CatalogPage)
         window.navigate("tool:image.converter")
         assert isinstance(window.stack.currentWidget(), ToolPage)
+        image_page = window.stack.currentWidget()
+        assert image_page._active_preset_id == "builtin.image.webp-high"
+        assert image_page.options.values()["quality"] == 92
+        image_page._preset_combo.setCurrentIndex(image_page._preset_combo.findData("builtin.image.webp-small"))
+        assert image_page.options.values()["quality"] == 70
         window.navigate("video")
         assert isinstance(window.stack.currentWidget(), CatalogPage)
         window.navigate("tool:video.converter")
@@ -93,6 +99,8 @@ def test_main_window_navigation_and_configurable_sidebar(qapp: QApplication, ser
         assert isinstance(window.stack.currentWidget(), CatalogPage)
         window.navigate("tool:audio.converter")
         assert isinstance(window.stack.currentWidget(), ToolPage)
+        window.navigate("presets")
+        assert isinstance(window.stack.currentWidget(), PresetsPage)
         window.navigate("history")
         assert isinstance(window.stack.currentWidget(), HistoryPage)
         window.navigate("settings")
@@ -103,6 +111,27 @@ def test_main_window_navigation_and_configurable_sidebar(qapp: QApplication, ser
         services.config.set("ui", "sidebar.collapsed", False, save=False)
         qapp.processEvents()
         assert window.sidebar.width() == 232
+    finally:
+        window.close()
+
+
+def test_no_input_generator_runs_from_its_tool_page(qapp: QApplication, services: Services, wait_until) -> None:
+    services.config.set("app", "startup.check_dependencies", False, save=False)
+    services.config.set("ui", "window.remember_geometry", False, save=False)
+    window = MainWindow(services)
+    try:
+        window.navigate("tool:other.uuid_generator")
+        page = window.stack.currentWidget()
+        assert isinstance(page, ToolPage)
+        assert page._input_panel.isHidden()
+        assert len(page._items) == 1
+        assert page._start.isEnabled()
+
+        page.start_processing()
+        assert wait_until(lambda: any(job.tool.id == "other.uuid_generator" and job.finished for job in window.jobs.jobs()))
+        job = next(job for job in window.jobs.jobs() if job.tool.id == "other.uuid_generator")
+        assert job.items[0].outputs[0].is_file()
+        assert len(job.items[0].outputs[0].read_text().splitlines()) == 1
     finally:
         window.close()
 

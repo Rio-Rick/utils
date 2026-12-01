@@ -1,0 +1,116 @@
+[
+  {
+    "id": "builtin.image.webp-high",
+    "tool_id": "image.converter",
+    "name": "WebP High Quality",
+    "default": true,
+    "options": {
+      "format": "webp",
+      "quality": 92,
+      "webp.lossless": false,
+      "webp.method": 5
+    }
+  },
+  {
+    "id": "builtin.image.webp-small",
+    "tool_id": "image.converter",
+    "name": "WebP Small Size",
+    "options": {
+      "format": "webp",
+      "quality": 70,
+      "webp.lossless": false,
+      "webp.method": 6
+    }
+  },
+  {
+    "id": "builtin.image.png-lossless",
+    "tool_id": "image.converter",
+    "name": "PNG Lossless",
+    "options": {
+      "format": "png",
+      "png.compress_level": 9,
+      "png.optimize": true
+    }
+  },
+  {
+    "id": "builtin.image.jpeg-80",
+    "tool_id": "image.converter",
+    "name": "JPG 80%",
+    "options": {
+      "format": "jpeg",
+      "quality": 80,
+      "jpeg.optimize": true
+    }
+  },
+  {
+    "id": "builtin.video.1080p-h264",
+    "tool_id": "video.converter",
+    "name": "Video 1080p H.264",
+    "default": true,
+    "options": {
+      "format": "mp4",
+      "preset": "custom",
+      "resolution": "1080",
+      "video.codec": "h264",
+      "video.crf": 20,
+      "video.encoder_preset": "medium",
+      "audio.codec": "auto"
+    }
+  },
+  {
+    "id": "builtin.video.small",
+    "tool_id": "video.converter",
+    "name": "Video Small File",
+    "options": {
+      "format": "mp4",
+      "preset": "small",
+      "resolution": "720",
+      "video.codec": "h264",
+      "audio.codec": "aac"
+    }
+  },
+  {
+    "id": "builtin.contact-sheet.5x5",
+    "tool_id": "video.contact_sheet",
+    "name": "Contact Sheet 5x5",
+    "default": true,
+    "options": {
+      "extract.mode": "count",
+      "extract.count": 25,
+      "grid.columns": 5,
+      "grid.rows": 5
+    }
+  },
+  {
+    "id": "builtin.contact-sheet.10x10",
+    "tool_id": "video.contact_sheet",
+    "name": "Contact Sheet 10x10",
+    "options": {
+      "extract.mode": "count",
+      "extract.count": 100,
+      "grid.columns": 10,
+      "grid.rows": 10
+    }
+  },
+  {
+    "id": "builtin.audio.high",
+    "tool_id": "audio.converter",
+    "name": "Audio High Quality",
+    "default": true,
+    "options": {
+      "format": "mp3",
+      "preset": "high",
+      "bitrate_kbps": 192
+    }
+  },
+  {
+    "id": "builtin.audio.small",
+    "tool_id": "audio.converter",
+    "name": "Audio Small File",
+    "options": {
+      "format": "mp3",
+      "preset": "small",
+      "bitrate_kbps": 96
+    }
+  }
+]

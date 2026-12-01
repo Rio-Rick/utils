@@ -33,6 +33,9 @@ class TestCoercion:
 
     def test_float_and_bool(self) -> None:
         assert Setting("x", Kind.FLOAT, 1.0, "X", minimum=0).coerce("2.5") == 2.5
+        for value in (float("nan"), float("inf"), "-inf"):
+            with pytest.raises(ValueError, match="finite"):
+                Setting("x", Kind.FLOAT, 1.0, "X").coerce(value)
         flag = Setting("flag", Kind.BOOL, False, "Flag")
         assert flag.coerce("yes") is True
         assert flag.coerce("off") is False

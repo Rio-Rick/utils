@@ -9,8 +9,10 @@ from typing import Any
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QScrollArea,
     QSplitter,
     QVBoxLayout,
@@ -23,7 +25,7 @@ from app.core.errors import Cancelled, ToolError
 from app.core.inputs import ScanResult
 from app.core.job_manager import JobManager
 from app.core.services import Services
-from app.tools.base import BatchTool, WorkItem
+from app.tools.base import BatchTool, InputMode, WorkItem
 from app.ui import icons
 from app.ui.components.common import badge, make_button, page_header, text_label
 from app.ui.components.drop_area import DropArea
@@ -69,9 +71,13 @@ class ToolPage(QWidget):
         self._sizes: dict[str, int] = {}
         self._scan_cancel: Event | None = None
         self._last_scan_message = ""
+        default_preset_id = services.presets.default_id(tool.id) if services.presets is not None else ""
+        default_preset = services.presets.get(default_preset_id) if services.presets is not None and default_preset_id else None
+        self._active_preset_id = default_preset.id if default_preset is not None else ""
         try:
-            initial = tool.resolve_options(services)
+            initial = tool.resolve_options(services, preset=default_preset.options if default_preset else None)
         except ToolError as exc:
+            self._active_preset_id = ""
             initial = tool.defaults()
             self._last_scan_message = f"{exc.message}: {exc.detail or exc.hint}".strip(": ")
 
@@ -104,11 +110,15 @@ class ToolPage(QWidget):
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 6, 0)
         left_layout.setSpacing(12)
+        input_panel = QWidget()
+        input_layout = QVBoxLayout(input_panel)
+        input_layout.setContentsMargins(0, 0, 0, 0)
+        input_layout.setSpacing(12)
         self.drop = DropArea()
         self.drop.paths_dropped.connect(self.add_paths)
         self.drop.browse_files.connect(self._browse_files)
         self.drop.browse_folder.connect(self._browse_folder)
-        left_layout.addWidget(self.drop)
+        input_layout.addWidget(self.drop)
 
         list_head = QHBoxLayout()
         list_head.addWidget(text_label(tr("Input files"), role="heading"))
@@ -123,17 +133,29 @@ class ToolPage(QWidget):
         self._clear.clicked.connect(self.clear_inputs)
         self._clear.setEnabled(False)
         list_head.addWidget(self._clear)
-        left_layout.addLayout(list_head)
+        input_layout.addLayout(list_head)
 
         self.files = FileTable()
         self.files.remove_requested.connect(self._remove_items)
         self.files.itemSelectionChanged.connect(self._selection_changed)
         self.files.cellDoubleClicked.connect(lambda *_: self._preview_timer.start())
-        left_layout.addWidget(self.files, 1)
+        input_layout.addWidget(self.files, 1)
+        left_layout.addWidget(input_panel, 1)
+        self._input_panel = input_panel
+        if tool.input_mode is InputMode.NONE:
+            self._input_panel.hide()
 
         self._option_header = QHBoxLayout()
         self._option_header.addWidget(text_label(tr("Processing settings"), role="heading"))
         self._option_header.addStretch(1)
+        self._preset_combo = QComboBox()
+        self._preset_combo.setMinimumWidth(170)
+        self._preset_combo.setToolTip(tr("Choose a saved preset"))
+        self._preset_combo.currentIndexChanged.connect(self._select_preset)
+        self._option_header.addWidget(self._preset_combo)
+        self._save_preset = make_button(tr("Save preset"), variant="ghost")
+        self._save_preset.clicked.connect(self.save_preset)
+        self._option_header.addWidget(self._save_preset)
         self._save_defaults = make_button(tr("Save as defaults"), variant="ghost")
         self._save_defaults.clicked.connect(self.save_defaults)
         self._option_header.addWidget(self._save_defaults)
@@ -145,6 +167,7 @@ class ToolPage(QWidget):
             choices_provider=tool.available_choices,
         )
         self.options.values_changed.connect(self._options_changed)
+        self._populate_presets(self._active_preset_id)
         option_scroll = QScrollArea()
         option_scroll.setWidgetResizable(True)
         option_scroll.setWidget(self.options)
@@ -220,6 +243,8 @@ class ToolPage(QWidget):
 
     def add_paths(self, paths: list[str] | tuple[str, ...]) -> None:
         """Add files/folders and scan them asynchronously."""
+        if self.tool.input_mode is InputMode.NONE:
+            return
         for raw in paths:
             try:
                 path = Path(raw).expanduser()
@@ -318,6 +343,8 @@ class ToolPage(QWidget):
         self._preview_timer.start()
 
     def _refresh_table(self) -> None:
+        if self.tool.input_mode is InputMode.NONE:
+            self._items = [WorkItem(label=self.tool.name, extra={"index": 1})]
         self.files.set_items(self._items, self._item_statuses(), self._sizes)
         count = len(self._items)
         self._file_count.setText(tr("{n} file(s)").format(n=count))
@@ -370,10 +397,73 @@ class ToolPage(QWidget):
         self._preview_timer.start()
 
     def _options_changed(self, values: dict[str, Any]) -> None:
-        del values
+        manager = self.services.presets
+        if self._active_preset_id and manager is not None:
+            selected = manager.get(self._active_preset_id)
+            if selected is None:
+                self._active_preset_id = ""
+            else:
+                try:
+                    expected = self.tool.resolve_options(self.services, preset=selected.options)
+                except (ToolError, ValueError):
+                    expected = {}
+                if values != expected:
+                    self._active_preset_id = ""
+            if not self._active_preset_id:
+                self._preset_combo.blockSignals(True)
+                self._preset_combo.setCurrentIndex(0)
+                self._preset_combo.blockSignals(False)
         self._preview_timer.start()
         if self._paths:
             self._schedule_scan()
+
+    def _populate_presets(self, selected_id: str = "") -> None:
+        self._preset_combo.blockSignals(True)
+        self._preset_combo.clear()
+        self._preset_combo.addItem(tr("Tool defaults"), "")
+        manager = self.services.presets
+        if manager is not None:
+            for preset in manager.list(self.tool.id):
+                label = preset.name + (f" ({tr('Built-in')})" if preset.builtin else "")
+                self._preset_combo.addItem(label, preset.id)
+        selected_index = self._preset_combo.findData(selected_id)
+        self._preset_combo.setCurrentIndex(max(0, selected_index))
+        self._preset_combo.blockSignals(False)
+
+    def _select_preset(self, _index: int) -> None:
+        manager = self.services.presets
+        preset_id = str(self._preset_combo.currentData() or "")
+        preset = manager.get(preset_id) if manager is not None and preset_id else None
+        try:
+            values = (
+                self.tool.resolve_options(self.services, preset=preset.options)
+                if preset is not None
+                else self.tool.resolve_options(self.services)
+            )
+        except (ToolError, ValueError) as exc:
+            self.notify(tr("Could not apply preset: {error}").format(error=exc), kind="bad")
+            return
+        self._active_preset_id = preset.id if preset is not None else ""
+        self.options.set_values(values)
+        self._options_changed(values)
+
+    def save_preset(self) -> None:
+        """Store the current validated settings as a reusable user preset."""
+        manager = self.services.presets
+        if manager is None:
+            self.notify(tr("Preset storage is unavailable."), kind="bad")
+            return
+        name, accepted = QInputDialog.getText(self, tr("Save preset"), tr("Preset name"))
+        if not accepted:
+            return
+        try:
+            preset = manager.create(self.tool, name, self.options.values())
+        except (ToolError, ValueError) as exc:
+            self.notify(tr("Could not save preset: {error}").format(error=exc), kind="bad")
+            return
+        self._active_preset_id = preset.id
+        self._populate_presets(preset.id)
+        self.notify(tr("Preset saved."), kind="success")
 
     def _request_preview(self) -> None:
         if self.tool.preview == "none":
@@ -426,7 +516,15 @@ class ToolPage(QWidget):
         try:
             values = self.options.values()
             options = self.tool.resolve_options(self.services, overrides=values)
-            job = self.jobs.submit(self.tool, self._items, options, title=self.tool.name)
+            manager = self.services.presets
+            selected = manager.get(self._active_preset_id) if manager is not None and self._active_preset_id else None
+            job = self.jobs.submit(
+                self.tool,
+                self._items,
+                options,
+                title=self.tool.name,
+                preset=selected.name if selected is not None else "",
+            )
         except (ToolError, ValueError) as exc:
             self.notify(str(exc), kind="bad")
             return

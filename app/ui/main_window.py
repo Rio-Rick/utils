@@ -33,6 +33,7 @@ from app.ui.i18n import tr
 from app.ui.pages.catalog_page import CatalogPage
 from app.ui.pages.dashboard import DashboardPage
 from app.ui.pages.history_page import HistoryPage
+from app.ui.pages.presets_page import PresetsPage
 from app.ui.pages.settings_page import SettingsPage
 from app.ui.pages.tool_page import ToolPage
 from app.ui.theme import ThemeManager
@@ -162,11 +163,12 @@ class MainWindow(QMainWindow):
         if not isinstance(routes, (list, tuple)):
             routes = list(_ROUTES)
         available = {"dashboard", "history", "settings"}
+        if self.services.presets is not None:
+            available.add("presets")
         available.update(
             route for route, category in _CATEGORY.items()
             if self.services.plugins.by_category(category)
         )
-        # Presets are introduced with the preset manager; don't advertise an empty destination.
         return [route for route in routes if route in available] + (["settings"] if "settings" not in routes else [])
 
     def _rebuild_sidebar(self, *_args) -> None:
@@ -283,6 +285,10 @@ class MainWindow(QMainWindow):
             page = HistoryPage(self.services, self.jobs)
             page.notify.connect(self._notify)
             return page
+        if route == "presets":
+            page = PresetsPage(self.services)
+            page.notify.connect(self._notify)
+            return page
         if route in _CATEGORY:
             page = CatalogPage(_CATEGORY[route], self.services)
             page.open_tool.connect(lambda tool_id: self.navigate(f"tool:{tool_id}"))
@@ -339,6 +345,7 @@ class MainWindow(QMainWindow):
             "navigate.file": lambda: self.navigate("file"),
             "navigate.other": lambda: self.navigate("other"),
             "navigate.history": lambda: self.navigate("history"),
+            "navigate.presets": lambda: self.navigate("presets"),
             "navigate.settings": lambda: self.navigate("settings"),
             "app.command_palette": self.show_palette,
             "app.toggle_sidebar": self.toggle_sidebar,
@@ -534,6 +541,8 @@ class MainWindow(QMainWindow):
     def _valid_route(self, route: str) -> bool:
         if route in {"dashboard", "history", "settings"}:
             return True
+        if route == "presets":
+            return self.services.presets is not None
         if route in _CATEGORY:
             return bool(self.services.plugins.by_category(_CATEGORY[route]))
         if route.startswith("tool:"):

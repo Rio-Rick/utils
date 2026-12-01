@@ -13,6 +13,7 @@ utility becomes configurable without touching the core.
 from __future__ import annotations
 
 import copy
+import math
 import re
 import shlex
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -271,13 +272,17 @@ def _to_float(value: Any) -> float:
     if isinstance(value, bool):
         raise ValueError("expected a number")
     if isinstance(value, (int, float)):
-        return float(value)
-    if isinstance(value, str):
+        number = float(value)
+    elif isinstance(value, str):
         try:
-            return float(value.strip())
+            number = float(value.strip())
         except ValueError:
-            pass
-    raise ValueError("expected a number")
+            raise ValueError("expected a number") from None
+    else:
+        raise ValueError("expected a number")
+    if not math.isfinite(number):
+        raise ValueError("expected a finite number")
+    return number
 
 
 def normalise_color(value: Any) -> str:

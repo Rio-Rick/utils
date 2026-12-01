@@ -10,11 +10,13 @@
 - **Video to Contact Sheet:** choose frames by count, time interval, frame interval, timestamps, keyframes or automatic spacing; configure the grid, labels, output format and individual-frame export.
 - **Video Converter:** MP4, MKV, AVI, MOV, WebM and GIF output; quality presets, codec selection, resize, FPS, bitrate, trim, rotation, audio-track selection/removal and FFmpeg automatic hardware decoding. Encoder availability depends on the installed FFmpeg build.
 - **Audio Converter:** MP3, WAV, FLAC, AAC, OGG, OPUS and M4A output; extract audio from video, trim, normalize loudness, select a track, and change sample rate, channels and bitrate.
+- **Presets:** built-in image, video, audio and contact-sheet presets; create, edit, duplicate, delete, choose defaults, and import/export JSON bundles.
+- **Text utilities:** JSON/XML formatting, URL/Base64 conversion, Unix timestamps, UUID generation, colour/unit conversion and private password-file generation.
 - **Responsive processing:** file/folder drop, background scans and previews, a bounded job queue, progress, pause/cancel, retry and processing history.
 - **Settings:** dark/light/system appearance, configurable sidebar and dashboard, keyboard shortcuts, tool defaults, configuration validation and import/export.
 - **Optional dependencies:** missing tools are reported with install guidance; the app does not install packages or run `sudo`.
 
-Audio merge/visualization, the wider image/file/utility catalog, user-managed presets and distribution packaging remain future work; they are not advertised as finished features.
+Audio merge/visualization, the wider image/file utility catalog, and distribution packaging remain future work; they are not advertised as finished features.
 
 ### Requirements
 
@@ -87,11 +89,13 @@ The GUI tests use Qt's offscreen platform. FFmpeg integration tests are skipped 
 - **Video ke Contact Sheet:** pilih frame berdasarkan jumlah, interval waktu/frame, timestamp, keyframe, atau jarak otomatis; atur grid, label, format output, dan ekspor frame satu per satu.
 - **Video Converter:** output MP4, MKV, AVI, MOV, WebM, dan GIF; preset kualitas, pilihan codec, resize, FPS, bitrate, trim, rotasi, pemilihan/penghapusan audio track, serta decoding hardware otomatis dari FFmpeg. Ketersediaan encoder bergantung pada build FFmpeg.
 - **Audio Converter:** output MP3, WAV, FLAC, AAC, OGG, OPUS, dan M4A; ekstrak audio dari video, trim, normalisasi loudness, pilih track, dan ubah sample rate, channel, serta bitrate.
+- **Preset:** preset bawaan untuk image, video, audio, dan contact sheet; buat, edit, duplikat, hapus, pilih default, serta import/export bundel JSON.
+- **Utilitas teks:** format JSON/XML, konversi URL/Base64, timestamp Unix, generator UUID, konversi warna/unit, dan pembuatan file password privat.
 - **Pemrosesan responsif:** drag-and-drop file/folder, pemindaian dan pratinjau di background, antrean job terbatas, progress, pause/cancel, retry, dan riwayat.
 - **Settings:** tema dark/light/system, sidebar dan dashboard yang dapat diatur, shortcut, default tool, validasi konfigurasi, serta import/export.
 - **Dependency opsional:** dependency yang tidak tersedia dilaporkan dengan petunjuk instalasi; aplikasi tidak menginstal paket dan tidak menjalankan `sudo`.
 
-Merge/visualisasi audio, katalog image/file/utility yang lebih luas, preset buatan pengguna, dan packaging distribusi masih termasuk phase berikutnya—belum diklaim selesai.
+Merge/visualisasi audio, katalog image/file utility yang lebih luas, dan packaging distribusi masih termasuk phase berikutnya—belum diklaim selesai.
 
 ### Persyaratan
 
