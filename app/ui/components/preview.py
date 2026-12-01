@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from PIL import Image
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QFrame,
@@ -31,13 +31,17 @@ def _qt_image(image: Image.Image) -> QImage:
 class CompareView(QWidget):
     """A draggable split view of the original and the converted image."""
 
+    split_changed = Signal(int)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._before = QPixmap()
         self._after = QPixmap()
         self._split = 50
+        self._dragging = False
         self.setMinimumHeight(230)
         self.setMouseTracking(True)
+        self.setCursor(Qt.CursorShape.SplitHCursor)
 
     def set_images(self, before: Image.Image, after: Image.Image) -> None:
         """Set the preview images."""
@@ -46,8 +50,26 @@ class CompareView(QWidget):
 
     def set_split(self, percent: int) -> None:
         """Set the exposed after-image area (0..100)."""
-        self._split = max(0, min(100, percent))
-        self.update()
+        split = max(0, min(100, int(percent)))
+        if split != self._split:
+            self._split = split
+            self.update()
+
+    def _image_rect(self) -> QRectF:
+        rect = QRectF(self.rect()).adjusted(2, 2, -2, -2)
+        return rect.adjusted(8, 8, -8, -28)
+
+    @staticmethod
+    def _fit_rect(pixmap: QPixmap, bounds: QRectF) -> QRectF:
+        size = pixmap.size()
+        scale = min(bounds.width() / max(1, size.width()), bounds.height() / max(1, size.height()))
+        width, height = size.width() * scale, size.height() * scale
+        return QRectF(
+            bounds.center().x() - width / 2,
+            bounds.center().y() - height / 2,
+            width,
+            height,
+        )
 
     def paintEvent(self, event) -> None:
         del event
@@ -55,29 +77,36 @@ class CompareView(QWidget):
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         rect = self.rect().adjusted(2, 2, -2, -2)
         painter.fillRect(rect, QColor("#101319"))
-        image_rect = QRectF(rect).adjusted(8, 8, -8, -28)
+        image_rect = self._image_rect()
         if self._before.isNull() or self._after.isNull():
             painter.setPen(QColor("#9099a8"))
             painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, tr("Preview unavailable"))
             painter.end()
             return
-        source = self._before.size()
-        target = self._after.size()
-        width, height = max(source.width(), target.width()), max(source.height(), target.height())
-        scale = min(image_rect.width() / max(1, width), image_rect.height() / max(1, height))
-        draw_w, draw_h = source.width() * scale, source.height() * scale
-        draw_rect = QRectF(
-            image_rect.center().x() - draw_w / 2,
-            image_rect.center().y() - draw_h / 2,
-            draw_w,
-            draw_h,
-        )
-        painter.drawPixmap(draw_rect, self._before, QRectF(self._before.rect()))
+        before_rect = self._fit_rect(self._before, image_rect)
+        after_rect = self._fit_rect(self._after, image_rect)
+        painter.drawPixmap(before_rect, self._before, QRectF(self._before.rect()))
         split_x = image_rect.left() + image_rect.width() * self._split / 100
         painter.save()
         painter.setClipRect(QRectF(image_rect.left(), image_rect.top(), max(0, split_x - image_rect.left()), image_rect.height()))
-        painter.drawPixmap(draw_rect, self._after, QRectF(self._after.rect()))
+        painter.drawPixmap(after_rect, self._after, QRectF(self._after.rect()))
         painter.restore()
+
+        font_metrics = QFontMetrics(painter.font())
+        for label, x, align_right in (
+            (tr("After"), image_rect.left() + 8, False),
+            (tr("Before"), image_rect.right() - 8, True),
+        ):
+            width = font_metrics.horizontalAdvance(label) + 16
+            height = font_metrics.height() + 8
+            left = x - width if align_right else x
+            label_rect = QRectF(left, image_rect.top() + 8, width, height)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(16, 19, 25, 210))
+            painter.drawRoundedRect(label_rect, 5, 5)
+            painter.setPen(QColor("#ffffff"))
+            painter.drawText(label_rect, Qt.AlignmentFlag.AlignCenter, label)
+
         painter.setPen(QPen(QColor("#ffffff"), 2))
         painter.drawLine(split_x, image_rect.top(), split_x, image_rect.bottom())
         painter.setPen(QColor("#ffffff"))
@@ -87,23 +116,38 @@ class CompareView(QWidget):
         painter.drawLine(split_x - 4, image_rect.center().y(), split_x - 1, image_rect.center().y() + 3)
         painter.drawLine(split_x + 4, image_rect.center().y(), split_x + 1, image_rect.center().y() - 3)
         painter.drawLine(split_x + 4, image_rect.center().y(), split_x + 1, image_rect.center().y() + 3)
-        painter.setPen(QColor("#ffffff"))
-        fm = QFontMetrics(painter.font())
-        painter.drawText(12, self.height() - 8, tr("After"))
-        painter.drawText(self.width() - fm.horizontalAdvance(tr("Before")) - 12, self.height() - 8, tr("Before"))
         painter.end()
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
+            self._dragging = True
             self._set_from_x(event.position().x())
+            event.accept()
+            return
+        super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
-        if event.buttons() & Qt.MouseButton.LeftButton:
+        if self._dragging or event.buttons() & Qt.MouseButton.LeftButton:
             self._set_from_x(event.position().x())
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._dragging = False
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
 
     def _set_from_x(self, x: float) -> None:
-        self._split = max(0, min(100, round((x / max(1, self.width())) * 100)))
-        self.update()
+        image_rect = self._image_rect()
+        width = max(1.0, image_rect.width())
+        split = max(0, min(100, round(((x - image_rect.left()) / width) * 100)))
+        if split != self._split:
+            self._split = split
+            self.update()
+            self.split_changed.emit(split)
 
 
 class PreviewPanel(QFrame):
@@ -154,18 +198,40 @@ class PreviewPanel(QFrame):
 
     def _show_image(self, value: Any) -> None:
         compare = CompareView()
+        compare.setObjectName("before_after_view")
         compare.set_images(value.before, value.after)
         self._body_layout.addWidget(compare, 1)
         slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setObjectName("before_after_slider")
+        slider.setAccessibleName(tr("Before/after comparison position"))
+        slider.setToolTip(tr("Move the divider to compare the original and converted image."))
         slider.setRange(0, 100)
         slider.setValue(50)
         slider.valueChanged.connect(compare.set_split)
+        compare.split_changed.connect(slider.setValue)
         self._body_layout.addWidget(slider)
-        dims = f"{value.dimensions[0]} × {value.dimensions[1]} px"
+        self._body_layout.addWidget(text_label(
+            tr(
+                "The converted image is on the left; the original is on the right. Drag the divider or use the slider. "
+                "If only quality changes, both sides may look almost identical; compare the sizes below."
+            ),
+            role="caption",
+            wrap=True,
+        ))
+        before_dims = f"{value.before.width} × {value.before.height} px"
+        after_dims = f"{value.dimensions[0]} × {value.dimensions[1]} px"
         line = QHBoxLayout()
-        line.addWidget(text_label(f"{tr('Before')}: {human_size(value.before_size)}", role="muted"))
+        line.addWidget(text_label(
+            f"{tr('Before')}: {human_size(value.before_size)} · {before_dims}",
+            role="muted",
+            wrap=True,
+        ))
         line.addStretch(1)
-        line.addWidget(text_label(f"{tr('After')}: {human_size(value.after_size)} · {value.fmt.upper()} · {dims}", role="muted"))
+        line.addWidget(text_label(
+            f"{tr('After')}: {human_size(value.after_size)} · {value.fmt.upper()} · {after_dims}",
+            role="muted",
+            wrap=True,
+        ))
         self._body_layout.addLayout(line)
         reduction = reduction_text(value.before_size, value.after_size)
         if reduction:
