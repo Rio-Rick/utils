@@ -27,7 +27,7 @@ log = logging.getLogger(__name__)
 
 FIT_MODES = ("fit", "fill", "stretch")
 POSITIONS = ("top_left", "top_right", "bottom_left", "bottom_right")
-DEFAULT_THUMB_WIDTH = 320
+DEFAULT_THUMB_WIDTH = 640
 MIN_THUMB = 16
 MAX_THUMB = 8192
 MAX_GRID = 200

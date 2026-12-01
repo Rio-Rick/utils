@@ -73,12 +73,25 @@
     "id": "builtin.contact-sheet.5x5",
     "tool_id": "video.contact_sheet",
     "name": "Contact Sheet 5x5",
-    "default": true,
     "options": {
       "extract.mode": "count",
       "extract.count": 25,
       "grid.columns": 5,
       "grid.rows": 5
+    }
+  },
+  {
+    "id": "builtin.contact-sheet.readable-3x3",
+    "tool_id": "video.contact_sheet",
+    "name": "Readable Contact Sheet (3x3)",
+    "default": true,
+    "options": {
+      "extract.mode": "count",
+      "extract.count": 9,
+      "grid.columns": 3,
+      "grid.rows": 3,
+      "thumb.width": 960,
+      "format": "png"
     }
   },
   {
@@ -89,7 +102,8 @@
       "extract.mode": "count",
       "extract.count": 100,
       "grid.columns": 10,
-      "grid.rows": 10
+      "grid.rows": 10,
+      "thumb.width": 320
     }
   },
   {

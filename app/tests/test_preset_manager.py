@@ -17,9 +17,26 @@ def test_builtin_presets_have_defaults_for_core_media_tools(user_dir: Path) -> N
 
     assert presets.default_id("image.converter") == "builtin.image.webp-high"
     assert presets.default_id("video.converter") == "builtin.video.1080p-h264"
-    assert presets.default_id("video.contact_sheet") == "builtin.contact-sheet.5x5"
+    assert presets.default_id("video.contact_sheet") == "builtin.contact-sheet.readable-3x3"
     assert presets.default_id("audio.converter") == "builtin.audio.high"
     assert len(presets.list("image.converter")) == 4
+
+
+def test_readable_contact_sheet_preset_preserves_more_detail(user_dir: Path) -> None:
+    presets = manager(user_dir)
+
+    readable = presets.get("builtin.contact-sheet.readable-3x3")
+    dense = presets.get("builtin.contact-sheet.10x10")
+    assert readable is not None and readable.is_default
+    assert readable.options == {
+        "extract.mode": "count",
+        "extract.count": 9,
+        "grid.columns": 3,
+        "grid.rows": 3,
+        "thumb.width": 960,
+        "format": "png",
+    }
+    assert dense is not None and dense.options["thumb.width"] == 320
 
 
 def test_custom_preset_crud_and_default_selection(services, user_dir: Path) -> None:

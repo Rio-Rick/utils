@@ -92,9 +92,9 @@ _DECIMALS = ("auto", "0", "1", "2", "3")
 _RESAMPLE = Image.Resampling.LANCZOS
 
 # Sample values that let a naming template be checked before any work starts (an int allows {page:02d}).
-SHEET_FIELDS: dict[str, Any] = {"page": 1, "pages": 1, "format": "jpg", "columns": 5, "rows": 5, "width": 1664, "height": 1000, "frames": 25}
-FRAME_FOLDER_FIELDS: dict[str, Any] = {"format": "jpg", "frames": 25}
-FRAME_FILE_FIELDS: dict[str, Any] = {"n": 1, "frame": 0, "timestamp": "00-00-00", "format": "jpg"}
+SHEET_FIELDS: dict[str, Any] = {"page": 1, "pages": 1, "format": "png", "columns": 3, "rows": 3, "width": 2928, "height": 1784, "frames": 9}
+FRAME_FOLDER_FIELDS: dict[str, Any] = {"format": "png", "frames": 9}
+FRAME_FILE_FIELDS: dict[str, Any] = {"n": 1, "frame": 0, "timestamp": "00-00-00", "format": "png"}
 
 _MODE_LABELS = {
     "count": "Number of images",
@@ -157,7 +157,7 @@ OPTIONS: tuple[Setting, ...] = (
             "spacing (5 s, 30 s, 5 min ...) that gives about the wanted number, 'Keyframes' the frames the video "
             "itself marks as keyframes (needs FFprobe).",
             choices=EXTRACT_MODES, choice_labels=_MODE_LABELS, group="Frames"),
-    Setting("extract.count", Kind.INT, 25, "Number of images", "Frames at the centres of equal parts of the video.",
+    Setting("extract.count", Kind.INT, 9, "Number of images", "Frames at the centres of equal parts of the video.",
             minimum=1, maximum=5000, group="Frames", visible_if={"extract.mode": ("count",)}),
     Setting("extract.interval_seconds", Kind.FLOAT, 10.0, "Every", "One frame every this many seconds.",
             minimum=0.04, maximum=86_400, unit="s", group="Frames", visible_if={"extract.mode": ("seconds",)}),
@@ -166,7 +166,7 @@ OPTIONS: tuple[Setting, ...] = (
     Setting("extract.timestamps", Kind.STR, "", "Timestamps",
             "Times to extract, separated by commas or spaces: 90, 1:30, 0:02:15.5 or 1h2m3s.",
             group="Frames", visible_if={"extract.mode": ("timestamps",)}, validator=_timestamps_problem),
-    Setting("extract.auto_target", Kind.INT, 25, "Aim for about",
+    Setting("extract.auto_target", Kind.INT, 9, "Aim for about",
             "The interval is rounded to a convenient value, so the number of images is only approximately this.",
             minimum=1, maximum=1000, unit="images", group="Frames", visible_if={"extract.mode": ("auto",)}),
     Setting("range.start", Kind.STR, "", "Start at",
@@ -202,15 +202,15 @@ OPTIONS: tuple[Setting, ...] = (
             "_{n:04d} is added when the template has none of {n}, {frame}, {timestamp}.",
             advanced=True, group="Result", visible_if={"frames.save": (True,)}),
 
-    Setting("grid.columns", Kind.INT, 5, "Columns", "Thumbnails per row. 0 = automatic (about square).",
+    Setting("grid.columns", Kind.INT, 3, "Columns", "Thumbnails per row. 0 = automatic (about square).",
             minimum=0, maximum=MAX_GRID, group="Grid"),
-    Setting("grid.rows", Kind.INT, 0, "Rows per sheet",
+    Setting("grid.rows", Kind.INT, 3, "Rows per sheet",
             "0 = as many rows as the frames need, on one sheet. A number limits the rows of a sheet; "
             "more sheets are made when the frames do not fit.",
             minimum=0, maximum=MAX_GRID, group="Grid"),
 
-    Setting("thumb.width", Kind.INT, 320, "Thumbnail width",
-            "0 = automatic: follow the height, or 320 px when the height is automatic too.",
+    Setting("thumb.width", Kind.INT, 640, "Thumbnail width",
+            "0 = automatic: follow the height, or 640 px when the height is automatic too.",
             minimum=0, maximum=MAX_THUMB, unit="px", group="Thumbnails", validator=_thumb_problem),
     Setting("thumb.height", Kind.INT, 0, "Thumbnail height",
             "0 = automatic: follow the video's aspect ratio. With both set, 'Image fit' decides what happens to frames "

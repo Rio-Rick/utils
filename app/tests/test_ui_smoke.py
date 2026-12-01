@@ -149,6 +149,12 @@ def test_main_window_navigation_and_configurable_sidebar(qapp: QApplication, ser
         assert isinstance(window.stack.currentWidget(), CatalogPage)
         window.navigate("tool:video.converter")
         assert isinstance(window.stack.currentWidget(), ToolPage)
+        window.navigate("tool:video.contact_sheet")
+        contact_sheet_page = window.stack.currentWidget()
+        assert isinstance(contact_sheet_page, ToolPage)
+        assert contact_sheet_page._active_preset_id == "builtin.contact-sheet.readable-3x3"
+        assert contact_sheet_page.options.values()["thumb.width"] == 960
+        assert contact_sheet_page.options.values()["format"] == "png"
         window.navigate("audio")
         assert isinstance(window.stack.currentWidget(), CatalogPage)
         window.navigate("tool:audio.converter")

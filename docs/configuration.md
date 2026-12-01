@@ -555,11 +555,11 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | Key | Name | Default | Accepted values | Notes |
 | --- | --- | --- | --- | --- |
 | `extract.mode` | Pick frames by | `"count"` | one of: count, seconds, frames, timestamps, keyframes, auto | How the frames are chosen. 'Number of images' takes evenly spread frames, 'Automatic interval' a round spacing (5 s, 30 s, 5 min ...) that gives about the wanted number, 'Keyframes' the frames the video itself marks as keyframes (needs FFprobe). |
-| `extract.count` | Number of images | `25` | int 1..5000 | Frames at the centres of equal parts of the video.; shown when `extract.mode` in `count` |
+| `extract.count` | Number of images | `9` | int 1..5000 | Frames at the centres of equal parts of the video.; shown when `extract.mode` in `count` |
 | `extract.interval_seconds` | Every | `10.0` | float 0.04..86400 s | One frame every this many seconds.; shown when `extract.mode` in `seconds` |
 | `extract.interval_frames` | Every | `250` | int 1..10000000 frames | One frame every this many video frames.; shown when `extract.mode` in `frames` |
 | `extract.timestamps` | Timestamps | `""` | str | Times to extract, separated by commas or spaces: 90, 1:30, 0:02:15.5 or 1h2m3s.; shown when `extract.mode` in `timestamps` |
-| `extract.auto_target` | Aim for about | `25` | int 1..1000 images | The interval is rounded to a convenient value, so the number of images is only approximately this.; shown when `extract.mode` in `auto` |
+| `extract.auto_target` | Aim for about | `9` | int 1..1000 images | The interval is rounded to a convenient value, so the number of images is only approximately this.; shown when `extract.mode` in `auto` |
 | `range.start` | Start at | `""` | str | Only use the video from this time on: 90, 1:30 or 1:02:03. Empty = the beginning. |
 | `range.end` | End at | `""` | str | Only use the video up to this time. Empty = the end of the video. |
 | `extract.max_frames` | Frame limit | `400` | int 1..5000 | Refuse to extract more frames than this (protects against a typo such as an interval of 0.1 s).; advanced |
@@ -569,9 +569,9 @@ Tool settings are declared by each tool and appear in the same **Settings** page
 | `frames.resolution` | Frame resolution | `"original"` | one of: original, 2160, 1440, 1080, 720, 480, 360, 240 | Height of the saved frames. Frames are never enlarged. The contact sheet is not affected.; shown when `frames.save` in `True` |
 | `frames.folder_template` | Frames folder name | `"{name}_frames"` | str | Fields: {name} {ext} {index} {date} {time} {datetime} {parent} {format} {frames}.; advanced; shown when `frames.save` in `True` |
 | `frames.file_template` | Frame file name | `"{name}_{n:04d}_{timestamp}"` | str | File name without extension. Fields: {n} (1, 2, 3 ...), {frame} (frame number in the video), {timestamp} (00-01-23) and {format}, plus the standard ones. {n:04d} pads with zeros. _{n:04d} is added when the template has none of {n}, {frame}, {timestamp}.; advanced; shown when `frames.save` in `True` |
-| `grid.columns` | Columns | `5` | int 0..200 | Thumbnails per row. 0 = automatic (about square). |
-| `grid.rows` | Rows per sheet | `0` | int 0..200 | 0 = as many rows as the frames need, on one sheet. A number limits the rows of a sheet; more sheets are made when the frames do not fit. |
-| `thumb.width` | Thumbnail width | `320` | int 0..8192 px | 0 = automatic: follow the height, or 320 px when the height is automatic too. |
+| `grid.columns` | Columns | `3` | int 0..200 | Thumbnails per row. 0 = automatic (about square). |
+| `grid.rows` | Rows per sheet | `3` | int 0..200 | 0 = as many rows as the frames need, on one sheet. A number limits the rows of a sheet; more sheets are made when the frames do not fit. |
+| `thumb.width` | Thumbnail width | `640` | int 0..8192 px | 0 = automatic: follow the height, or 640 px when the height is automatic too. |
 | `thumb.height` | Thumbnail height | `0` | int 0..8192 px | 0 = automatic: follow the video's aspect ratio. With both set, 'Image fit' decides what happens to frames that do not have the same aspect ratio.; advanced |
 | `thumb.fit` | Image fit | `"fit"` | one of: fit, fill, stretch | fit: the whole frame, with bars where it does not fill the box. fill: fill the box and crop the rest. stretch: force the box size (distorts). Only matters when width and height are both set.; advanced |
 | `thumb.background` | Letterbox colour | `"#000000"` | hex colour (#rrggbb or #rrggbbaa) | Colour of the bars around a frame that is 'fitted' into a box of another shape.; advanced |

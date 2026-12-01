@@ -61,7 +61,7 @@ class TestThumbGeometry:
     @pytest.mark.parametrize(
         ("style", "display", "box", "image"),
         [
-            (SheetStyle(thumb_width=0, thumb_height=0), (1920, 1080), (320, 180), (320, 180)),
+            (SheetStyle(thumb_width=0, thumb_height=0), (1920, 1080), (640, 360), (640, 360)),
             (SheetStyle(thumb_width=240, thumb_height=0), (1920, 1080), (240, 135), (240, 135)),
             (SheetStyle(thumb_width=0, thumb_height=90), (1920, 1080), (160, 90), (160, 90)),
             (SheetStyle(thumb_width=180, thumb_height=0), (1080, 1920), (180, 320), (180, 320)),

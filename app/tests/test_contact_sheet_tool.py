@@ -71,7 +71,8 @@ def pixel(path: Path, x: int, y: int) -> tuple[int, int, int]:
 # --------------------------------------------------------------------------- options (no FFmpeg needed)
 def test_defaults_are_valid_and_cover_every_documented_group(tool, services):
     options = tool.validate_options({})
-    assert options["extract.mode"] == "count" and options["extract.count"] == 25
+    assert options["extract.mode"] == "count" and options["extract.count"] == 9
+    assert (options["grid.columns"], options["grid.rows"], options["thumb.width"]) == (3, 3, 640)
     assert options["format"] == "jpeg" and options["quality"] == 90
     assert {s.group for s in tool.options} >= {"Frames", "Result", "Grid", "Thumbnails", "Labels", "Layout", "Format", "Output"}
     assert tool.available_choices("format") == ("png", "jpeg", "webp")
@@ -95,6 +96,13 @@ def test_user_settings_in_the_contact_sheet_file_become_the_defaults(tool, servi
     options = tool.resolve_options(services)
     assert (options["grid.columns"], options["extract.count"]) == (10, 100)
     assert tool.resolve_options(services, overrides={"grid.columns": 3})["grid.columns"] == 3
+
+
+def test_contact_sheet_defaults_use_a_readable_three_by_three_layout(tool, services):
+    options = tool.resolve_options(services)
+    style = style_from_options(options)
+    assert (options["extract.count"], options["extract.auto_target"]) == (9, 9)
+    assert (style.columns, style.rows, style.thumb_width) == (3, 3, 640)
 
 
 def test_a_numeric_choice_survives_being_written_without_quotes(tool):
@@ -230,10 +238,24 @@ def test_the_default_run_makes_a_labelled_jpeg_sheet_with_a_header(tool, ff_serv
     with Image.open(out) as image:
         assert image.format == "JPEG"
         width, height = image.size
-    # 3 columns of 320 px, padding 16, spacing 8 -> 1008 wide; two rows of 180 px below a header
-    assert width == 2 * 16 + 3 * 320 + 2 * 8
+    # 3 columns of 640 px, padding 16, spacing 8 -> 1968 wide.
+    assert width == 2 * 16 + 3 * 640 + 2 * 8
     assert height > 2 * 16 + 2 * 180 + 8
     assert result.meta["frames"] == 6
+
+
+@ffmpeg
+def test_readable_contact_sheet_preset_keeps_larger_png_thumbnails(tool, ff_services, movie):
+    preset = ff_services.presets.get("builtin.contact-sheet.readable-3x3")
+    assert preset is not None
+    options = tool.resolve_options(ff_services, preset=preset.options)
+    result = tool.run_item(WorkItem(movie, extra={"index": 1}), options, RunContext(ff_services))
+
+    assert len(result.outputs) == 1
+    assert result.meta["frames"] == 9
+    with Image.open(result.outputs[0]) as image:
+        assert image.format == "PNG"
+        assert image.width == 2 * 16 + 3 * 960 + 2 * 8
 
 
 @ffmpeg
@@ -284,7 +306,7 @@ def test_frames_and_sheet_together_with_a_smaller_frame_resolution(tool, ff_serv
         assert image.size == (427, 240)
     assert nearest_color(pixel(frames / "big_shot3.png", 200, 120)) == color_at_second(2)
     with Image.open(sheet) as image:
-        assert image.size == (2 * 16 + 2 * 320 + 8, 2 * 16 + 2 * 180 + 8)  # the sheet keeps its own thumbnail size
+        assert image.size == (2 * 16 + 2 * 640 + 8, 2 * 16 + 2 * 360 + 8)  # sheet resolution is independent of saved-frame resolution
     assert nearest_color(pixel(sheet, 16 + 160, 16 + 90)) == color_at_second(0)
     assert result.message.count("\u00b7") == 1 and "4 frames saved to big_png_4" in result.message
     assert result.meta["output_size"] > sheet.stat().st_size
