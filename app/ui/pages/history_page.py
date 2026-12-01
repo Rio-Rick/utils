@@ -6,7 +6,7 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QSignalBlocker, Qt, Signal, QTimer, QUrl
+from PySide6.QtCore import QObject, QSignalBlocker, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
@@ -62,6 +62,8 @@ class HistoryPage(QWidget):
             make_button(tr("Retry whole job"), variant="ghost"),
             make_button(tr("Clear history"), variant="ghost"),
         ]
+        actions[0].setToolTip(tr("Select a history row to open its output."))
+        actions[1].setToolTip(tr("Select a history row to open its output folder."))
         actions[0].clicked.connect(self.open_output)
         actions[1].clicked.connect(self.open_folder)
         actions[2].clicked.connect(self.retry_selected)
@@ -198,7 +200,8 @@ class HistoryPage(QWidget):
         if output is None or not output.exists():
             self.notify.emit(tr("The output file is no longer available."), "warn")
             return
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(output)))
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(output))):
+            self.notify.emit(tr("Could not open the output file with the default application."), "warn")
 
     def open_folder(self) -> None:
         entries = self._selected_entries()
@@ -209,7 +212,8 @@ class HistoryPage(QWidget):
         if folder is None or not folder.exists():
             self.notify.emit(tr("The output folder is no longer available."), "warn")
             return
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
+            self.notify.emit(tr("Could not open the output folder with the default file manager."), "warn")
 
     def retry_selected(self) -> None:
         entries = self._selected_entries()

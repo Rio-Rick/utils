@@ -114,7 +114,9 @@ class HistoryEntry:
     def output_dir(self) -> Path | None:
         """The folder holding the result, for "open output directory"."""
         output = self.primary_output
-        return output.parent if output is not None else None
+        if output is None:
+            return None
+        return output if output.is_dir() else output.parent
 
     def work_item(self) -> WorkItem:
         """Rebuild the work item, to run the same input again."""

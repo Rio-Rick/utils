@@ -11,12 +11,14 @@ from PySide6.QtWidgets import QApplication, QBoxLayout, QPushButton
 
 from app.core.config_manager import ConfigManager
 from app.core.config_schema import Kind, Setting
+from app.core.history_manager import HistoryEntry
 from app.core.services import Services
 from app.tools.base import Category
 from app.ui.components.common import page_header
 from app.ui.components.option_form import OptionForm
 from app.ui.components.worker import BackgroundTasks
 from app.ui.main_window import MainWindow
+from app.ui.pages import history_page as history_page_module
 from app.ui.pages.catalog_page import CatalogPage
 from app.ui.pages.dashboard import DashboardPage
 from app.ui.pages.history_page import HistoryPage
@@ -214,6 +216,74 @@ def test_catalog_scrolls_and_reflows_without_clipping(qapp: QApplication, servic
         )
     finally:
         page.close()
+
+
+def test_history_open_folder_action_opens_the_selected_output_directory(
+    qapp: QApplication,
+    services: Services,
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    services.config.set("app", "startup.check_dependencies", False, save=False)
+    services.config.set("ui", "window.remember_geometry", False, save=False)
+    output_dir = tmp_path / "extracted"
+    output_dir.mkdir()
+    entry = HistoryEntry(
+        id=1,
+        batch="batch",
+        tool_id="file.archive_extract",
+        tool_name="Archive Extractor",
+        name="bundle.zip",
+        inputs=(),
+        outputs=(str(output_dir),),
+        input_format="ZIP",
+        output_format="",
+        input_size=None,
+        output_size=None,
+        duration=0.1,
+        started_at=1.0,
+        finished_at=2.0,
+        status="done",
+        message="",
+        error="",
+        preset="",
+        options=None,
+        work={},
+    )
+    opened: list[str] = []
+    open_succeeds = [False]
+
+    class FakeDesktopServices:
+        @staticmethod
+        def openUrl(url) -> bool:
+            opened.append(url.toLocalFile())
+            return open_succeeds[0]
+
+    monkeypatch.setattr(history_page_module, "QDesktopServices", FakeDesktopServices)
+    window = MainWindow(services)
+    try:
+        window.show()
+        window.navigate("history")
+        qapp.processEvents()
+        page = window.stack.currentWidget()
+        assert isinstance(page, HistoryPage)
+        notices: list[tuple[str, str]] = []
+        page.notify.connect(lambda message, kind: notices.append((message, kind)))
+        page._entries = [entry]
+        page._populate()
+        open_folder = next(button for button in page.findChildren(QPushButton) if button.text() == "Open folder")
+
+        open_folder.click()
+        assert notices[-1] == ("Select a history entry first.", "warn")
+        page.table.selectRow(0)
+        open_folder.click()
+        assert notices[-1] == ("Could not open the output folder with the default file manager.", "warn")
+        assert opened == [str(output_dir)]
+        open_succeeds[0] = True
+        open_folder.click()
+        assert opened == [str(output_dir), str(output_dir)]
+    finally:
+        window.close()
 
 
 def test_no_input_generator_runs_from_its_tool_page(qapp: QApplication, services: Services, wait_until) -> None:
