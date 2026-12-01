@@ -7,10 +7,11 @@ from pathlib import Path
 
 from PIL import Image
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QBoxLayout, QPushButton
+from PySide6.QtWidgets import QApplication, QBoxLayout, QLabel, QMessageBox, QPushButton
 
 from app.core.config_manager import ConfigManager
 from app.core.config_schema import Kind, Setting
+from app.core.dependency_manager import DependencyStatus, InstallHint
 from app.core.history_manager import HistoryEntry
 from app.core.services import Services
 from app.tools.base import Category
@@ -186,6 +187,71 @@ def test_dashboard_sections_remain_reachable_in_a_short_window(qapp: QApplicatio
         qapp.processEvents()
         assert dashboard._quick_action_columns == 4
         assert dashboard._scroll.horizontalScrollBar().maximum() == 0
+    finally:
+        window.close()
+
+
+def test_dashboard_dependency_help_and_manual_refresh(
+    qapp: QApplication,
+    services: Services,
+    monkeypatch,
+) -> None:
+    services.config.set("app", "startup.check_dependencies", False, save=False)
+    services.config.set("ui", "window.remember_geometry", False, save=False)
+    missing = {"ffmpeg": True}
+
+    def cached(dep_id: str) -> DependencyStatus:
+        spec = next(spec for spec in services.deps.specs() if spec.id == dep_id)
+        available = not missing.get(dep_id, False)
+        return DependencyStatus(
+            dep_id,
+            spec.name,
+            available,
+            source="system" if available else "missing",
+            path="/usr/bin/ffmpeg" if available else "",
+            version="7.0.2" if available else "",
+        )
+
+    monkeypatch.setattr(services.deps, "cached", cached)
+    monkeypatch.setattr(
+        services.deps,
+        "install_hint",
+        lambda dep_id: InstallHint(dep_id, "apt", "sudo apt install ffmpeg") if dep_id == "ffmpeg" else None,
+    )
+    dialogs: list[tuple[str, Qt.TextInteractionFlag]] = []
+
+    def capture_dialog(dialog: QMessageBox) -> QMessageBox.StandardButton:
+        dialogs.append((dialog.text(), dialog.textInteractionFlags()))
+        return QMessageBox.StandardButton.Ok
+
+    monkeypatch.setattr(QMessageBox, "exec", capture_dialog)
+    window = MainWindow(services)
+    window.resize(820, 600)
+    try:
+        window.show()
+        qapp.processEvents()
+        dashboard = window.stack.currentWidget()
+        assert isinstance(dashboard, DashboardPage)
+        assert dashboard._scroll.horizontalScrollBar().maximum() == 0
+        assert dashboard._content.width() <= dashboard._scroll.viewport().width()
+        dependency_section = dashboard._sections["dependencies"]
+        help_button = next(
+            button for button in dependency_section.findChildren(QPushButton)
+            if button.text() == "Install help"
+        )
+        help_button.click()
+        assert "sudo apt install ffmpeg" in dialogs[0][0]
+        assert dialogs[0][1] & Qt.TextInteractionFlag.TextSelectableByMouse
+        assert "The toolkit never installs packages automatically." in dialogs[0][0]
+
+        missing["ffmpeg"] = False
+        window._dependencies_checked({}, None)
+        labels = [
+            label.text()
+            for label in dashboard._sections["dependencies"].findChildren(QLabel)
+        ]
+        assert "Not found" not in labels
+        assert "7.0.2" in labels
     finally:
         window.close()
 

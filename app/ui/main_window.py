@@ -470,6 +470,9 @@ class MainWindow(QMainWindow):
             self._notify(tr("Some dependencies could not be checked."), "warn")
             return
         self.statusBar().showMessage(tr("Dependency check complete"), 4000)
+        dashboard = self._pages.get("dashboard")
+        if isinstance(dashboard, DashboardPage):
+            dashboard.refresh()
         for page in self._pages.values():
             if isinstance(page, ToolPage):
                 page._refresh_availability()

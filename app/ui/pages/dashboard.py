@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.core.dependency_manager import DependencySpec, InstallHint
 from app.core.job_manager import JobManager
 from app.core.services import Services
 from app.ui import icons
@@ -298,6 +300,33 @@ class DashboardPage(QWidget):
                 layout.addWidget(row)
         return frame
 
+    def _show_dependency_help(self, spec: DependencySpec, hint: InstallHint | None) -> None:
+        """Show copyable install guidance without running package commands."""
+        lines = [
+            spec.description,
+            "",
+            tr("Copy a command and run it manually. The toolkit never installs packages automatically."),
+        ]
+        if hint is not None:
+            if hint.command:
+                lines.append(f"{tr('System package manager')}: {hint.command}")
+            if hint.pip_command:
+                lines.append(f"{tr('Python package')}: {hint.pip_command}")
+            if hint.note:
+                lines.append(f"{tr('Note')}: {hint.note}")
+        if hint is None or not (hint.command or hint.pip_command):
+            lines.append(tr("No package-manager command is known for this Linux distribution."))
+        if spec.homepage:
+            lines.append(f"{tr('Project')}: {spec.homepage}")
+
+        dialog = QMessageBox(self)
+        dialog.setIcon(QMessageBox.Icon.Information)
+        dialog.setWindowTitle(tr("Install help for {name}").format(name=spec.name))
+        dialog.setText("\n".join(lines))
+        dialog.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        dialog.setStandardButtons(QMessageBox.StandardButton.Ok)
+        dialog.exec()
+
     def _dependencies(self) -> QWidget:
         frame, layout = self._section(tr("System dependencies"))
         status_map = {status.id: status for status in (self.services.deps.cached(spec.id) for spec in self.services.deps.specs()) if status}
@@ -312,6 +341,17 @@ class DashboardPage(QWidget):
             line = QHBoxLayout()
             line.addWidget(QLabel(spec.name), 1)
             line.addWidget(badge(text, role))
+            if status is not None and not status.available:
+                help_button = make_button(tr("Install help"), variant="ghost")
+                help_button.setToolTip(tr("Show copyable installation instructions."))
+                help_button.setAccessibleName(tr("Install help for {name}").format(name=spec.name))
+                hint = self.services.deps.install_hint(spec.id)
+                help_button.clicked.connect(
+                    lambda _checked=False, dependency=spec, install_hint=hint: self._show_dependency_help(
+                        dependency, install_hint
+                    )
+                )
+                line.addWidget(help_button)
             layout.addLayout(line)
         return frame
 
