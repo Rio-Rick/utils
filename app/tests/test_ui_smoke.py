@@ -1,0 +1,130 @@
+"""Qt smoke tests for the shipped UI shell and the real Phase 1 processing path."""
+
+from __future__ import annotations
+
+import threading
+from pathlib import Path
+
+from PIL import Image
+from PySide6.QtWidgets import QApplication
+
+from app.core.config_manager import ConfigManager
+from app.core.config_schema import Kind, Setting
+from app.core.services import Services
+from app.ui.components.option_form import OptionForm
+from app.ui.components.worker import BackgroundTasks
+from app.ui.main_window import MainWindow
+from app.ui.pages.catalog_page import CatalogPage
+from app.ui.pages.dashboard import DashboardPage
+from app.ui.pages.history_page import HistoryPage
+from app.ui.pages.settings_page import SettingsPage
+from app.ui.pages.tool_page import ToolPage
+from app.ui.theme import ThemeManager, build_palette
+
+
+def test_theme_manager_applies_live_configuration(qapp: QApplication, tmp_path: Path) -> None:
+    config = ConfigManager(tmp_path / "user")
+    previous_palette, previous_style, previous_font = qapp.palette(), qapp.styleSheet(), qapp.font()
+    theme = ThemeManager(config, qapp)
+    try:
+        config.set("ui", "theme", "dark", save=False)
+        config.set("ui", "accent_color", "#22aa88", save=False)
+        theme.apply()
+        assert theme.palette.dark is True
+        assert theme.palette.accent == "#22aa88"
+        assert "#0f1115" in qapp.styleSheet()
+        config.set("ui", "theme", "light", save=False)
+        theme.apply()
+        assert theme.palette.dark is False
+        assert build_palette(True, "not-a-colour").accent == "#6c8cff"
+    finally:
+        theme.close()
+        qapp.setPalette(previous_palette)
+        qapp.setStyleSheet(previous_style)
+        qapp.setFont(previous_font)
+
+
+def test_option_form_coerces_values_and_reacts_to_visibility(qapp: QApplication) -> None:
+    settings = (
+        Setting("mode", Kind.CHOICE, "basic", "Mode", choices=("basic", "custom")),
+        Setting("width", Kind.INT, 320, "Width", minimum=1, maximum=4096,
+                visible_if={"mode": ("custom",)}),
+        Setting("extra", Kind.MAP, {}, "Extra", advanced=True),
+    )
+    form = OptionForm(settings, {"mode": "basic", "width": 640, "extra": {"x": 1}})
+    form.show()
+    assert form.values() == {"mode": "basic", "width": 640, "extra": {"x": 1}}
+    assert form._rows["width"].isHidden()
+    form.set_values({"mode": "custom", "width": 1280})
+    assert form.values()["width"] == 1280
+    assert not form._rows["width"].isHidden()
+
+
+def test_short_background_tasks_finish_on_the_gui_thread(qapp: QApplication, wait_until) -> None:
+    tasks = BackgroundTasks(threads=1)
+    gui_thread = threading.get_ident()
+    results: list[tuple[object, Exception | None, int]] = []
+    tasks.submit(
+        lambda: 42,
+        lambda value, error: results.append((value, error, threading.get_ident())),
+    )
+    assert wait_until(lambda: bool(results))
+    assert results == [(42, None, gui_thread)]
+    assert not tasks._pending
+
+
+def test_main_window_navigation_and_configurable_sidebar(qapp: QApplication, services: Services) -> None:
+    services.config.set("app", "startup.check_dependencies", False, save=False)
+    services.config.set("ui", "window.remember_geometry", False, save=False)
+    window = MainWindow(services)
+    try:
+        window.show()
+        qapp.processEvents()
+        assert isinstance(window.stack.currentWidget(), DashboardPage)
+        window.navigate("image")
+        assert isinstance(window.stack.currentWidget(), CatalogPage)
+        window.navigate("tool:image.converter")
+        assert isinstance(window.stack.currentWidget(), ToolPage)
+        window.navigate("history")
+        assert isinstance(window.stack.currentWidget(), HistoryPage)
+        window.navigate("settings")
+        assert isinstance(window.stack.currentWidget(), SettingsPage)
+        services.config.set("ui", "sidebar.collapsed", True, save=False)
+        qapp.processEvents()
+        assert window.sidebar.width() == 60
+        services.config.set("ui", "sidebar.collapsed", False, save=False)
+        qapp.processEvents()
+        assert window.sidebar.width() == 232
+    finally:
+        window.close()
+
+
+def test_ui_adds_and_processes_an_image_in_the_background(
+    qapp: QApplication,
+    services: Services,
+    tmp_path: Path,
+    wait_until,
+) -> None:
+    services.config.set("app", "startup.check_dependencies", False, save=False)
+    services.config.set("ui", "window.remember_geometry", False, save=False)
+    source = tmp_path / "source.png"
+    Image.new("RGB", (72, 48), (35, 120, 210)).save(source)
+    window = MainWindow(services)
+    try:
+        window.navigate("tool:image.converter")
+        page = window.stack.currentWidget()
+        assert isinstance(page, ToolPage)
+        page.add_paths([str(source)])
+        assert wait_until(lambda: len(page._items) == 1, timeout=5)
+        page.start_processing()
+        assert wait_until(
+            lambda: bool(window.jobs.jobs()) and window.jobs.jobs()[-1].finished,
+            timeout=15,
+        )
+        job = window.jobs.jobs()[-1]
+        assert job.items[0].state.value == "done"
+        output = job.items[0].outputs[0]
+        assert output.is_file()
+        assert Image.open(output).format == "WEBP"
+    finally:
+        window.close()

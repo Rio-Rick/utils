@@ -74,6 +74,8 @@ APP_SETTINGS: tuple[Setting, ...] = (
             "Page shown when the application starts.",
             choices=("dashboard", "last"),
             choice_labels={"dashboard": "Dashboard", "last": "Last visited page"}, group="Startup"),
+    Setting("startup.last_page", Kind.STR, "dashboard", "Last visited page",
+            "Internal value used when 'Start page' is set to 'last'.", advanced=True, group="Startup"),
     Setting("startup.check_dependencies", Kind.BOOL, True, "Check dependencies at startup",
             "Detect FFmpeg, ImageMagick and other optional programs in the background when the "
             "application starts.", group="Startup"),
